@@ -53,7 +53,7 @@ import mark from "../mark.svg";
 import "@fontsource-variable/inter";
 import "./style.css";
 export function Brand() {
-  return <img className="mark" src={mark} alt="" />;
+  return <img className="mark" src={mark} width="180" height="52" alt="Uzum" />;
 }
 function BrowserPlan() {
   const [link, setLink] = useState(fragment);
@@ -280,8 +280,6 @@ export function Board({
       [
         t.title,
         t.description,
-        t.result,
-        t.info,
         t.criteria,
         ...checks(plan.details?.[id]).map(([, v]) => v.text),
         ...links(plan.details?.[id]).flatMap(([, v]) => [v.title, v.url]),
@@ -620,9 +618,7 @@ export function Board({
             </h2>
             {t.due && <b>Срок — {date(t.due)}</b>}
             <p>{t.description}</p>
-            <p>{t.info}</p>
             {t.criteria && <p>Критерии — {t.criteria}</p>}
-            {t.result && <p>Результаты — {t.result}</p>}
             {checks(plan.details?.[id]).map(([k, c]) => (
               <p key={k}>
                 {c.done ? "☑" : "☐"} {c.text}

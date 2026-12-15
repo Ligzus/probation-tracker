@@ -176,10 +176,8 @@ export function report(p: Plan, users: Users, short = false) {
     if (!short)
       lines.push(
         t.description,
-        t.info,
         t.due ? "Срок — " + t.due : "",
         t.criteria ? "Критерии — " + t.criteria : "",
-        t.result ? "Результаты — " + t.result : "",
         ...checks(d).map(
           ([, c]) => "- [" + (c.done ? "x" : " ") + "] " + c.text,
         ),

@@ -391,8 +391,9 @@ header .wrap {
   gap: 44px;
 }
 .mark {
-  width: 32px;
-  height: 32px;
+  width: 104px;
+  height: auto;
+  flex-shrink: 0;
 }
 nav {
   display: flex;
@@ -689,8 +690,7 @@ footer {
   margin-bottom: 7vh;
 }
 .gate .mark {
-  width: 47px;
-  height: 47px;
+  width: 120px;
   margin: 0 auto 25px;
 }
 .gate h1 {
@@ -749,8 +749,7 @@ footer {
     font-size: 13px;
   }
   .mark {
-    width: 25px;
-    height: 25px;
+    width: 80px;
   }
   .right .menu summary > svg {
     display: none;
@@ -897,5 +896,28 @@ footer {
   .printing p {
     margin: 3pt 0;
     break-inside: avoid;
+  }
+}
+
+@media (max-width: 409px) {
+  header .wrap {
+    gap: 12px;
+  }
+  nav {
+    gap: 14px;
+  }
+}
+@media (max-width: 359px) {
+  header .wrap {
+    gap: 8px;
+  }
+  header .mark {
+    width: 66px;
+  }
+  nav {
+    gap: 9px;
+  }
+  nav button {
+    font-size: 12px;
   }
 }

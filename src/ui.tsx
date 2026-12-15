@@ -243,8 +243,6 @@ export function editTask(
   const fields: Field[] = [
     ["title", "Название", v.title, "text", true, 240],
     ["description", "Описание · Markdown", v.description, "area"],
-    ["info", "Дополнительная информация", v.info, "area"],
-    ["result", "Результаты", v.result, "area"],
   ];
   if (board.isLead)
     fields.push(
@@ -711,9 +709,7 @@ export function Card({
           <div className="task-content">
             {[
               ["Описание", t.description],
-              ["Дополнительно", t.info],
               ["Критерии приёмки", t.criteria],
-              ["Результаты", t.result],
             ].map(
               ([label, text]) =>
                 text && (

@@ -36,6 +36,7 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await login(a, "staff");
   await login(m, "lead");
   for (const [width, height] of [
+    [320, 700],
     [390, 844],
     [768, 1024],
     [1440, 900],
@@ -44,6 +45,18 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
     await a.setViewportSize({ width, height });
     await a.evaluate(() => document.fonts.ready);
     await expect(a.locator(".card")).toHaveCount(4);
+    const logo = a.getByRole("img", { name: "Uzum" });
+    await expect(logo).toBeVisible();
+    await expect
+      .poll(() => logo.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBe(180);
+    await expect
+      .poll(() =>
+        a
+          .locator("header .wrap")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      )
+      .toBe(true);
     await expect
       .poll(() => a.evaluate(() => document.documentElement.scrollWidth))
       .toBe(width);
@@ -64,6 +77,7 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await submit(m);
   await expect(a.locator(".range")).toContainText("10 февр");
   await button(a, "Добавить задачу").click();
+  await expect(a.locator('[name="info"],[name="result"]')).toHaveCount(0);
   await a.locator("[name=title]").fill("Тестовый план");
   await submit(a);
   const card = (p: Page) =>
@@ -106,13 +120,18 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await expect(a.getByText("Проверьте выводы", { exact: true })).toBeVisible();
   await button(m, "На доработку").click();
   await expect(card(a).locator(".badge")).toHaveText("Требуются доработки");
-  for (const p of [m, a]) await button(p, "Изменить задачу").click();
-  await a.locator("[name=result]").fill("Итог");
+  for (const p of [m, a]) {
+    await button(p, "Изменить задачу").click();
+    await expect(p.locator('[name="info"],[name="result"]')).toHaveCount(0);
+  }
+  await a.locator("[name=description]").fill("Итог");
   await submit(a);
-  await m.locator("[name=result]").fill("Параллельная правка");
+  await m.locator("[name=description]").fill("Параллельная правка");
   await button(m, "Сохранить").click();
   await expect(m.getByRole("alert")).toBeVisible();
-  await expect(m.locator("[name=result]")).toHaveValue("Параллельная правка");
+  await expect(m.locator("[name=description]")).toHaveValue(
+    "Параллельная правка",
+  );
   await button(m, "Отмена").click();
   await expect(card(m).getByText("Итог", { exact: true })).toBeVisible();
   await a.context().setOffline(true);
@@ -166,6 +185,8 @@ test("deep link, edits, search, archive, light theme, exports", async ({
   await p.goto("/#task-task1");
   const card = p.locator("#task-task1");
   await expect(card.locator(".details")).toBeVisible();
+  await expect(card.locator(".details")).not.toContainText("Старое поле");
+  await expect(p.locator(".printing")).not.toContainText("Старое поле");
   await card.getByLabel("Ниже", { exact: true }).first().click();
   await expect(card.locator(".item").first()).toContainText(
     "Пройти вводный курс",
@@ -174,6 +195,8 @@ test("deep link, edits, search, archive, light theme, exports", async ({
   await p.locator("[name=text]").fill("Поисковый маркер");
   await submit(p);
   await button(p, "Поиск и фильтр").click();
+  await p.getByLabel("Поиск задач").fill("Старое поле");
+  await expect(p.locator(".card")).toHaveCount(0);
   await p.getByLabel("Поиск задач").fill("маркер");
   await expect(p.locator(".card")).toHaveCount(1);
   await p.getByLabel("Поиск задач").fill("");
