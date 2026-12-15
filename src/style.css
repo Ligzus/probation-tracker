@@ -460,7 +460,7 @@ h2 {
   font-weight: 620;
 }
 .people {
-  gap: 25px;
+  gap: 6px 25px;
   flex-wrap: wrap;
   color: var(--muted);
   margin: 12px 0 28px;
@@ -469,6 +469,9 @@ h2 {
 }
 .people span {
   display: inline;
+}
+.people .position {
+  flex-basis: 100%;
 }
 .people b {
   font-weight: 520;

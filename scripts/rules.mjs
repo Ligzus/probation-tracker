@@ -122,7 +122,10 @@ const comment = entity(
 );
 const nameRule = str(100, 1) + " && newData.val().matches(/.*[^ ].*/)";
 const plan = {
-  names: entity({ employee: nameRule, manager: nameRule }, manager),
+  names: {
+    ...entity({ employee: nameRule, manager: nameRule }, manager),
+    position: { ".validate": "newData.val() == '' || (" + nameRule + ")" },
+  },
   period: entity(
     { start: date, end: date },
     manager + " && " + child("start") + " < " + child("end"),

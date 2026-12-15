@@ -203,6 +203,29 @@ it("isolates link sessions by their assigned account and role", async () => {
     await assertSucceeds(
       set(ref(lead, route + "/names"), { ...meta("link-lead"), ...names }),
     );
+    const profilePath = route + "/names";
+    const position = {
+      position: "Тестовая должность",
+      rev: 2,
+      at: serverTimestamp(),
+    };
+    await assertFails(
+      update(ref(staff, profilePath), { ...position, by: "link-staff" }),
+    );
+    await assertFails(
+      update(ref(lead, profilePath), {
+        ...position,
+        position: "X".repeat(101),
+        by: "link-lead",
+      }),
+    );
+    await assertSucceeds(
+      update(ref(lead, profilePath), { ...position, by: "link-lead" }),
+    );
+    expect((await get(ref(staff, profilePath + "/position"))).val()).toBe(
+      position.position,
+    );
+    await assertFails(remove(ref(staff, profilePath + "/position")));
     const t = ref(staff, route + "/tasks/task1");
     const patch = {
       rev: (await get(t)).val().rev + 1,

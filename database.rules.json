@@ -43,6 +43,9 @@
               },
               "$other": {
                 ".validate": false
+              },
+              "position": {
+                ".validate": "newData.val() == '' || (newData.isString() && newData.val().length >= 1 && newData.val().length <= 100 && newData.val().matches(/.*[^ ].*/))"
               }
             },
             "period": {

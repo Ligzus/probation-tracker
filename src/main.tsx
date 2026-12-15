@@ -424,12 +424,23 @@ export function Board({
                           true,
                           100,
                         ],
+                        [
+                          "position",
+                          "Должность сотрудника",
+                          plan.names?.position ?? "",
+                          "text",
+                          false,
+                          100,
+                        ],
                       ],
                       save: (v) =>
                         save(
                           [["names", plan.names, v]],
                           "",
-                          "Изменены имена участников",
+                          v.employee === users.employee &&
+                            v.manager === users.manager
+                            ? "Изменена должность сотрудника"
+                            : "Изменены данные участников",
                         ),
                     })
                   }
@@ -437,6 +448,10 @@ export function Board({
                   <Pencil />
                 </Icon>
               )}
+              <span className="position">
+                Должность сотрудника{" "}
+                <b>{plan.names?.position || "Не указана"}</b>
+              </span>
             </div>
             <div className="overview">
               <section>
@@ -607,6 +622,9 @@ export function Board({
         <p>
           {users.employee} · Руководитель — {users.manager}
         </p>
+        {plan.names?.position && (
+          <p>Должность сотрудника — {plan.names.position}</p>
+        )}
         <p>
           {date(p.start)} — {date(p.end)} · Принято {s.approved} из {s.total} (
           {s.progress}%) · Подзадачи {s.completed} из {s.sub}

@@ -58,7 +58,7 @@ export interface Period extends Meta {
 }
 export interface Plan {
   period: Period;
-  names?: Users & Meta;
+  names?: Users & Meta & { position?: string };
   tasks?: Record<string, Task>;
   details?: Record<string, Details>;
   activity?: Record<string, Event>;
@@ -155,6 +155,9 @@ export function report(p: Plan, users: Users, short = false) {
   const lines = [
     "# Испытательный срок · " + users.employee,
     "Руководитель — " + users.manager,
+    ...(p.names?.position
+      ? ["Должность сотрудника — " + p.names.position]
+      : []),
     date(p.period.start) + " — " + date(p.period.end),
     "Принято " +
       s.approved +

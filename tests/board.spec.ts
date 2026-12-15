@@ -69,9 +69,17 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await button(m, "Изменить имена").click();
   await m.locator("[name=employee]").fill("Тестовый сотрудник");
   await m.locator("[name=manager]").fill("Тестовый руководитель");
+  await m.getByLabel("Должность сотрудника").fill("Тестовая должность");
   await submit(m);
   await expect(a.locator(".people")).toContainText("Тестовый сотрудник");
   await expect(a.locator(".people")).toContainText("Тестовый руководитель");
+  await expect(a.locator(".people .position")).toContainText(
+    "Тестовая должность",
+  );
+  await expect(a.locator(".printing")).toContainText("Тестовая должность");
+  await expect(m.locator(".people .position")).toContainText(
+    "Тестовая должность",
+  );
   await button(m, "Изменить даты").click();
   await m.locator("[name=end]").fill("2027-02-10");
   await submit(m);
