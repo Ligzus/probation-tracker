@@ -2,12 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 async function login(page: Page, id: string) {
   page.on("dialog", (d) => d.accept());
   await page.goto("/");
-  const popup = page.waitForEvent("popup");
-  await page.getByText("Войти через Google").click();
-  const p = await popup;
-  await p.getByText("Add new account").click();
-  await p.locator("#email-input").fill(id + "@example.test");
-  await p.locator("#sign-in").click();
+  await expect(page.getByText("Войти через Google")).toBeVisible();
+  await page.evaluate(async (id) => {
+    const modulePath = "/tests/emulator-login.ts";
+    const emulator = await import(modulePath);
+    await emulator.enter(id);
+  }, id);
   await expect(
     id === "other"
       ? page.getByText("Нет доступа к плану.")
