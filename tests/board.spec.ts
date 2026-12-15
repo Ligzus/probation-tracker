@@ -35,8 +35,31 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await expect(o.locator(".card")).toHaveCount(0);
   await login(a, "staff");
   await login(m, "lead");
+  const brand = a.getByRole("img", {
+    name: "Uzum — probation tracker",
+    exact: true,
+  });
+  const edges = await brand.evaluate(async (el) => {
+    const img = el as HTMLImageElement;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth * 4;
+    canvas.height = img.naturalHeight * 4;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const bottom = (x: number, w: number) => {
+      const data = ctx.getImageData(x, 0, w, canvas.height).data;
+      for (let i = data.length - 1; i >= 0; i -= 4)
+        if (data[i] > 100) return Math.floor(i / (4 * w));
+      throw Error("Missing logo element");
+    };
+    return [bottom(0, 220), bottom(260, 460)];
+  });
+  expect(Math.abs(edges[0] - edges[1])).toBeLessThanOrEqual(1);
   for (const [width, height] of [
     [320, 700],
+    [361, 750],
+    [410, 840],
     [390, 844],
     [768, 1024],
     [1440, 900],
@@ -45,10 +68,9 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
     await a.setViewportSize({ width, height });
     await a.evaluate(() => document.fonts.ready);
     await expect(a.locator(".card")).toHaveCount(4);
-    const logo = a.getByRole("img", { name: "Uzum" });
-    await expect(logo).toBeVisible();
+    await expect(brand).toBeVisible();
     await expect
-      .poll(() => logo.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .poll(() => brand.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBe(180);
     await expect
       .poll(() =>

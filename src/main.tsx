@@ -53,7 +53,15 @@ import mark from "../mark.svg";
 import "@fontsource-variable/inter";
 import "./style.css";
 export function Brand() {
-  return <img className="mark" src={mark} width="180" height="52" alt="Uzum" />;
+  return (
+    <img
+      className="mark"
+      src={mark}
+      width="180"
+      height="52"
+      alt="Uzum — probation tracker"
+    />
+  );
 }
 function BrowserPlan() {
   const [link, setLink] = useState(fragment);
