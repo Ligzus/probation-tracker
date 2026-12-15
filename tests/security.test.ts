@@ -157,3 +157,64 @@ it("only the manager edits plan names without changing access", async () => {
     remove(ref(ctx.database(), names)),
   );
 });
+
+it("isolates link sessions by their assigned account and role", async () => {
+  const base = "workspaces/links";
+  const route = base + "/plans/main";
+  const staff = user("link-staff", false, "password");
+  const lead = user("link-lead", false, "password");
+  const grants = {
+    employee: { uid: "link-staff" },
+    manager: { uid: "link-lead" },
+  };
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.database();
+    await set(ref(db, "access/links"), grants);
+    await set(ref(db, base), (await get(ref(db, "workspaces/main"))).val());
+  });
+  try {
+    for (const rejected of [
+      env.unauthenticatedContext().database(),
+      user("link-lead"),
+      user("other", false, "password"),
+      user("lead"),
+    ]) {
+      await assertFails(get(ref(rejected, base)));
+      await assertFails(
+        set(ref(rejected, route + "/names"), {
+          ...meta("link-lead"),
+          employee: "E",
+          manager: "M",
+        }),
+      );
+    }
+    await assertSucceeds(get(ref(staff, base)));
+    await assertSucceeds(get(ref(lead, base)));
+    await assertFails(get(ref(staff, "workspaces/main")));
+    await assertSucceeds(get(ref(staff, "access/links/employee")));
+    await assertFails(get(ref(staff, "access/links/manager")));
+    await assertFails(
+      set(ref(staff, "access/links/manager/uid"), "link-staff"),
+    );
+    const names = { employee: "E", manager: "M" };
+    await assertFails(
+      set(ref(staff, route + "/names"), { ...meta("link-staff"), ...names }),
+    );
+    await assertSucceeds(
+      set(ref(lead, route + "/names"), { ...meta("link-lead"), ...names }),
+    );
+    const t = ref(staff, route + "/tasks/task1");
+    const patch = {
+      rev: (await get(t)).val().rev + 1,
+      at: serverTimestamp(),
+      by: "link-staff",
+    };
+    await assertFails(update(t, { ...patch, status: "done" }));
+    await assertSucceeds(update(t, { ...patch, status: "doing" }));
+  } finally {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await remove(ref(ctx.database(), base));
+      await remove(ref(ctx.database(), "access/links"));
+    });
+  }
+});

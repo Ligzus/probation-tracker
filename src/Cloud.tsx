@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { get, ref, onValue } from "firebase/database";
 import { ArrowRight } from "lucide-react";
-import { auth, db, root, login, commit } from "./firebase";
+import { auth, db, root, login, loginByLink, commit } from "./firebase";
+import { cloudLinks, fragment } from "./links";
 import type { Role } from "./model";
 import type { Workspace } from "./browser";
 import { Board, Brand } from "./main";
@@ -32,7 +33,48 @@ function Gate({
     </main>
   );
 }
+function LinkSession() {
+  const [user, setUser] = useState<User>();
+  const [error, setError] = useState(false);
+  const token = fragment().token;
+  useEffect(() => {
+    const changed = () => {
+      if (fragment().token !== token) location.reload();
+    };
+    window.addEventListener("hashchange", changed);
+    let active = true;
+    if (token)
+      void loginByLink(token).then(
+        (u) => {
+          if (active) setUser(u);
+        },
+        () => {
+          if (active) setError(true);
+        },
+      );
+    return () => {
+      active = false;
+      window.removeEventListener("hashchange", changed);
+    };
+  }, [token]);
+  if (!token)
+    return (
+      <Gate message="Откройте личную ссылку сотрудника или руководителя." />
+    );
+  if (error)
+    return (
+      <Gate
+        message="Не удалось открыть план. Проверьте ссылку и подключение."
+        action={() => location.reload()}
+        label="Повторить"
+      />
+    );
+  return user ? <Session user={user} /> : <Gate message="Подключение…" />;
+}
 export default function Cloud() {
+  return cloudLinks ? <LinkSession /> : <GoogleSession />;
+}
+function GoogleSession() {
   const [user, setUser] = useState<User | null>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -66,6 +108,7 @@ export default function Cloud() {
   return <Session key={user.uid} user={user} />;
 }
 function logout() {
+  if (cloudLinks) history.replaceState(null, "", location.pathname);
   void signOut(auth).then(() => location.reload());
 }
 function Session({ user }: { user: User }) {
@@ -92,7 +135,12 @@ function Session({ user }: { user: User }) {
     void Promise.any(
       (["manager", "employee"] as const).map(async (r) => {
         const s = await get(ref(db, "access/main/" + r));
-        if (s.val() !== user.email) throw Error();
+        if (
+          cloudLinks
+            ? s.child("uid").val() !== user.uid
+            : s.val() !== user.email
+        )
+          throw Error();
         return r;
       }),
     )

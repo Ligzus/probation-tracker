@@ -32,7 +32,7 @@
     "build": "tsc && vite build",
     "rules": "node scripts/rules.mjs",
     "unit": "vitest run tests/unit.test.ts",
-    "integration": "node scripts/emulator.mjs && vitest run tests/security.test.ts && playwright test",
+    "integration": "node scripts/emulator.mjs && vitest run tests/security.test.ts && playwright test && node scripts/link-smoke.mjs",
     "test": "npm run unit && firebase emulators:exec --project demo-probation --only database,auth \"npm run integration\"",
     "local": "vite --port 5173 --strictPort",
     "smoke": "node scripts/smoke.mjs"

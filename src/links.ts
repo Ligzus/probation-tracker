@@ -1,4 +1,12 @@
 import type { Role } from "./model";
+export const cloudLinks = import.meta.env.VITE_CLOUD_LINKS === "1";
+export async function linkCredentials(token: string) {
+  if (!/^[0-9a-f]{64}$/.test(token)) throw Error("Некорректная ссылка");
+  return {
+    email: (await digest("account/" + token)).slice(0, 32) + "@example.invalid",
+    password: "Tr!9" + (await digest("password/" + token)),
+  };
+}
 export async function digest(value: string) {
   const buf = await crypto.subtle.digest(
     "SHA-256",
@@ -25,7 +33,7 @@ export async function linkRole(token: string): Promise<Role | null> {
 }
 export async function taskLink(id: string, role: Role, local: boolean) {
   const base = location.href.split("#")[0] + "#";
-  if (!local) return base + "task-" + id;
+  if (!local && !cloudLinks) return base + "task-" + id;
   const { token } = fragment();
   // A shared task link must never transfer manager controls.
   const employee =

@@ -1,10 +1,23 @@
 import { writeFileSync } from "node:fs";
 const google =
   "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null";
-const match = (r) =>
-  "root.child('access').child($w).child('" + r + "').val() == auth.token.email";
-const member =
-  "(" + google + " && (" + match("manager") + " || " + match("employee") + "))";
+const provider =
+  "auth != null && auth.token.firebase.sign_in_provider == 'password'";
+const match = (r) => {
+  const grant = "root.child('access').child($w).child('" + r + "')";
+  return (
+    "((" +
+    google +
+    " && " +
+    grant +
+    ".val() == auth.token.email) || (" +
+    provider +
+    " && " +
+    grant +
+    ".child('uid').val() == auth.uid))"
+  );
+};
+const member = "(" + match("manager") + " || " + match("employee") + ")";
 const manager = match("manager");
 const child = (k) => "newData.child('" + k + "').val()";
 const same = (k) => child(k) + " == data.child('" + k + "').val()";
@@ -160,10 +173,7 @@ const rules = {
   ".write": false,
   access: {
     $w: Object.fromEntries(
-      ["employee", "manager"].map((r) => [
-        r,
-        { ".read": google + " && " + match(r) },
-      ]),
+      ["employee", "manager"].map((r) => [r, { ".read": match(r) }]),
     ),
   },
   workspaces: { $w: { ".read": member, plans: { $p: plan } } },

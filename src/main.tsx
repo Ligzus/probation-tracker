@@ -8,7 +8,6 @@ import {
   Pencil,
   LogOut,
   Copy,
-  FileDown,
   Printer,
   Ellipsis,
   SlidersHorizontal,
@@ -48,7 +47,7 @@ import {
   type Plan,
   type Role,
 } from "./model";
-import { fragment, linkRole } from "./links";
+import { cloudLinks, fragment, linkRole } from "./links";
 import mark from "../mark.svg";
 
 import "@fontsource-variable/inter";
@@ -95,6 +94,22 @@ function LocalBoard({ role }: { role: Role }) {
   const plan = ws.plans.main;
   return (
     <Board
+      backup={
+        role === "manager"
+          ? () => {
+              const url = URL.createObjectURL(
+                new Blob([JSON.stringify(current())], {
+                  type: "application/json",
+                }),
+              );
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "probation-plan-" + Date.now() + ".json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 10000);
+            }
+          : undefined
+      }
       uid={localUid(role)}
       role={role}
       users={plan.names ?? ws.users}
@@ -150,6 +165,7 @@ function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
 }
 export function Board({
   write,
+  backup,
   exit,
   uid,
   role,
@@ -165,6 +181,7 @@ export function Board({
     message: string,
   ) => Promise<void>;
   exit?: () => void;
+  backup?: () => void;
   uid: string;
   role: Role;
   users: Users;
@@ -207,7 +224,8 @@ export function Board({
   }
   useEffect(() => {
     function jump() {
-      const part = exit ? location.hash.slice(1) : fragment().task;
+      const part =
+        exit && !cloudLinks ? location.hash.slice(1) : fragment().task;
       if (part?.startsWith("task-")) go(part.slice(5));
     }
     jump();
@@ -275,18 +293,6 @@ export function Board({
   );
   const allOpen = visible.every(([k]) => open.includes(k));
   const last = Math.max(p.at, ...entries(plan.activity).map(([, a]) => a.at));
-  function download() {
-    const url = URL.createObjectURL(
-        new Blob([report(plan, users)], {
-          type: "text/markdown;charset=utf-8",
-        }),
-      ),
-      a = document.createElement("a");
-    a.href = url;
-    a.download = "plan.md";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   return (
     <Context.Provider value={board}>
       <header>
@@ -320,37 +326,41 @@ export function Board({
                   ? "Нет связи"
                   : null}
             </span>
-            {browserOnly ? (
-              <span
-                className="local-note"
-                title="Данные хранятся только в этом браузере"
-              >
-                {roles[role]} · Только в этом браузере
-              </span>
-            ) : (
-              <Menu
-                label={
-                  <>
-                    <span className="avatar">
-                      {users[role]
-                        .split(" ")
-                        .map((x) => x[0])
-                        .slice(0, 2)
-                        .join("")}
-                    </span>
-                    <ChevronDown />
-                  </>
-                }
-              >
-                <b>{users[role]}</b>
-                <small>{roles[role]}</small>
-                <small>{online ? "Синхронизировано" : "Нет связи"}</small>
+            <Menu
+              label={
+                <>
+                  <span className="avatar" title={roles[role]}>
+                    {users[role]
+                      .split(" ")
+                      .map((x) => x[0])
+                      .slice(0, 2)
+                      .join("")}
+                  </span>
+                  <ChevronDown />
+                </>
+              }
+            >
+              <b>{users[role]}</b>
+              <small>{roles[role]}</small>
+              <small>
+                {browserOnly
+                  ? "Локальная копия"
+                  : online
+                    ? "Синхронизировано"
+                    : "Нет связи"}
+              </small>
+              {backup && (
+                <button disabled={!!pending} onClick={backup}>
+                  Сохранить копию данных
+                </button>
+              )}
+              {exit && (
                 <button disabled={!!pending} onClick={exit}>
                   <LogOut />
                   Выйти
                 </button>
-              </Menu>
-            )}
+              )}
+            </Menu>
           </div>
         </div>
       </header>
@@ -372,10 +382,6 @@ export function Board({
                 <button onClick={() => copy(report(plan, users, true))}>
                   <Copy />
                   Краткий отчёт
-                </button>
-                <button onClick={download}>
-                  <FileDown />
-                  План в Markdown
                 </button>
                 <button onClick={() => window.print()}>
                   <Printer />
@@ -593,13 +599,7 @@ export function Board({
           <>
             <h1>{tab === 1 ? "Активность" : "Итоги"}</h1>
             <div className="surface other">
-              {tab === 1 ? (
-                <Events go={go} />
-              ) : (
-                <>
-                  <Notes role="manager" />
-                </>
-              )}
+              {tab === 1 ? <Events go={go} /> : <Notes role="manager" />}
             </div>
           </>
         )}

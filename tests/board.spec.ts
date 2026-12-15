@@ -88,9 +88,16 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await submit(a);
   await expect(m.getByRole("link", { name: "Материал" })).toBeVisible();
   await button(a, "Добавить комментарий").click();
-  await a.locator("[name=text]").fill("Вопрос");
+  await expect(a.getByRole("dialog")).not.toContainText("Markdown");
+  await a.getByRole("textbox", { name: "Комментарий к задаче" }).fill("Вопрос");
   await submit(a);
-  await expect(m.getByText("Вопрос", { exact: true })).toBeVisible();
+  await expect(card(m).locator(".task-discussion .employee")).toContainText(
+    "Вопрос",
+  );
+  await expect(m.locator(".screen .task-discussion")).toHaveCount(1);
+  await expect(card(m).locator(".task-content + .task-discussion")).toHaveCount(
+    1,
+  );
   await card(a).getByLabel("Статус задачи").selectOption("doing");
   await button(a, "На проверку").click();
   await button(m, "Оставить обратную связь").click();
@@ -119,6 +126,15 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await expect(card(m).locator(".badge")).toHaveText("На проверке");
   await m.getByLabel("Подтвердить выполнение").check();
   await expect(a.locator(".official")).toHaveText("20%");
+  for (const page of [a, m]) {
+    await expect(
+      card(page).getByRole("checkbox", { name: "Принято" }),
+    ).toBeChecked();
+    await expect(card(page).locator(".approval svg")).toHaveCount(0);
+    await expect(card(page).locator(".task-discussion .manager")).toContainText(
+      "Проверьте выводы",
+    );
+  }
   await m.screenshot({
     path: "test-results/mobile-details.png",
     fullPage: true,
@@ -126,6 +142,8 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await a.reload();
   await expect(a.locator(".official")).toHaveText("20%");
   await m.getByRole("button", { name: "Итоги", exact: true }).click();
+  await expect(m.locator(".screen .task-discussion")).toHaveCount(0);
+  await expect(m.locator(".screen")).not.toContainText("Проверьте выводы");
   await button(m, "Добавить итоги").click();
   await m.locator("[name=text]").fill("Отзыв");
   await submit(m);
@@ -170,9 +188,8 @@ test("deep link, edits, search, archive, light theme, exports", async ({
   await p.emulateMedia({ colorScheme: "dark" });
   await expect(p.locator("html")).toHaveCSS("color-scheme", "light");
   await p.getByTitle("Действия с планом").click();
-  const file = p.waitForEvent("download");
-  await button(p, "План в Markdown").click();
-  expect((await file).suggestedFilename()).toEqual("plan.md");
+  await expect(button(p, "План в Markdown")).toHaveCount(0);
+  await expect(button(p, "Печать или PDF")).toBeVisible();
   await p.emulateMedia({ media: "print" });
   await expect(p.locator(".printing")).toBeVisible();
   await expect(p.locator(".screen")).toBeHidden();

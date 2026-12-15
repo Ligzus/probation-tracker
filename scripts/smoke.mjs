@@ -34,6 +34,15 @@ try {
   }
   await expect(b.getByLabel("Изменить имена")).toHaveCount(0);
   await expect(b.getByLabel("Изменить даты")).toHaveCount(0);
+  await expect(a.locator("header")).not.toContainText("Только в этом браузере");
+  await expect(b.getByText("Сохранить копию данных")).toHaveCount(0);
+  await a.locator(".avatar").click();
+  const pending = a.waitForEvent("download");
+  await a.getByText("Сохранить копию данных").click();
+  const download = await pending;
+  const backup = JSON.parse(readFileSync(await download.path(), "utf8"));
+  await expect(Object.keys(backup.plans.main.tasks)).toHaveLength(4);
+  await expect(Object.keys(backup).sort()).toEqual(["plans", "users"]);
   await a.getByLabel("Изменить имена").click();
   await a.locator("[name=employee]").fill("Профиль для проверки");
   await a.getByRole("button", { name: "Сохранить", exact: true }).click();

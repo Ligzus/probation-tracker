@@ -1,6 +1,9 @@
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
+  initializeAuth,
+  inMemoryPersistence,
+  signInWithEmailAndPassword,
   connectAuthEmulator,
   GoogleAuthProvider,
   signInWithPopup,
@@ -14,6 +17,7 @@ import {
   push,
 } from "firebase/database";
 import type { Role, Meta } from "./model";
+import { cloudLinks, linkCredentials } from "./links";
 const local = import.meta.env.DEV && import.meta.env.MODE === "emulator";
 const app = initializeApp(
   local
@@ -25,7 +29,9 @@ const app = initializeApp(
       }
     : JSON.parse(import.meta.env.VITE_FIREBASE_CONFIG || "{}"),
 );
-export const auth = getAuth(app),
+export const auth = cloudLinks
+    ? initializeAuth(app, { persistence: inMemoryPersistence })
+    : getAuth(app),
   db = getDatabase(app);
 if (local) {
   connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
@@ -35,6 +41,10 @@ export async function login() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   return signInWithPopup(auth, provider);
+}
+export async function loginByLink(token: string) {
+  const { email, password } = await linkCredentials(token);
+  return (await signInWithEmailAndPassword(auth, email, password)).user;
 }
 export const key = () => push(ref(db, "ids")).key!;
 export const root = "workspaces/main";

@@ -12,7 +12,6 @@ import {
   Link2,
   Copy,
   Archive,
-  CheckCircle2,
   RotateCcw,
   ChevronDown,
   History,
@@ -123,10 +122,15 @@ export function Form({ editor, close }: { editor: Editor; close: () => void }) {
                 max = 12000,
               ]) => (
                 <label key={name}>
-                  {label}
-                  {required ? " *" : ""}
+                  {label && (
+                    <>
+                      {label}
+                      {required ? " *" : ""}
+                    </>
+                  )}
                   {kind === "area" ? (
                     <textarea
+                      aria-label={label ? undefined : editor.title}
                       name={name}
                       rows={editor.fields.length === 1 ? 5 : 3}
                       defaultValue={value}
@@ -285,8 +289,8 @@ export function Notes({ id = "", role }: { id?: string; role: Role }) {
             ? "Итоговая обратная связь"
             : me === "manager"
               ? "Обратная связь"
-              : "Рабочая заметка",
-      fields: [["text", "Текст · Markdown", n?.text ?? "", "area", true, 6000]],
+              : "Комментарий к задаче",
+      fields: [["text", "", n?.text ?? "", "area", true, 6000]],
       save: (v) =>
         save(
           [
@@ -313,7 +317,7 @@ export function Notes({ id = "", role }: { id?: string; role: Role }) {
     <section className={"notes " + role}>
       <h3>
         {!id
-          ? "Итоги испытательного срока"
+          ? "Общая обратная связь руководителя"
           : role === "manager"
             ? "Обратная связь руководителя"
             : "Комментарии сотрудника"}
@@ -692,16 +696,11 @@ export function Card({
                 checked={t.status === "done"}
                 onChange={() => change(t.status === "done" ? "review" : "done")}
               />
-              {t.status === "done" ? (
-                <>
-                  <CheckCircle2 />
-                  Принято
-                </>
-              ) : isLead ? (
-                "Подтвердить выполнение"
-              ) : (
-                "Подтверждение руководителя"
-              )}
+              {t.status === "done"
+                ? "Принято"
+                : isLead
+                  ? "Подтвердить выполнение"
+                  : "Подтверждение руководителя"}
             </label>
           </div>
           <div className="metadata">
@@ -709,36 +708,34 @@ export function Card({
             {entries(d?.comments).length}
             {t.due && " · Срок " + date(t.due)}
           </div>
-          <div className="columns">
-            <div>
-              {[
-                ["Описание", t.description],
-                ["Дополнительно", t.info],
-                ["Критерии приёмки", t.criteria],
-                ["Результаты", t.result],
-              ].map(
-                ([label, text]) =>
-                  text && (
-                    <section key={label}>
-                      <h3>{label}</h3>
-                      <Rich text={text} />
-                    </section>
-                  ),
-              )}
-              <Items id={id} writable={writable} />
-            </div>
-            <div>
-              <Notes id={id} role="manager" />
-              <Notes id={id} role="employee" />
-              <details>
-                <summary>
-                  <History />
-                  История изменений
-                </summary>
-                <Events id={id} />
-              </details>
-            </div>
+          <div className="task-content">
+            {[
+              ["Описание", t.description],
+              ["Дополнительно", t.info],
+              ["Критерии приёмки", t.criteria],
+              ["Результаты", t.result],
+            ].map(
+              ([label, text]) =>
+                text && (
+                  <section key={label}>
+                    <h3>{label}</h3>
+                    <Rich text={text} />
+                  </section>
+                ),
+            )}
+            <Items id={id} writable={writable} />
           </div>
+          <div className="task-discussion">
+            <Notes id={id} role="manager" />
+            <Notes id={id} role="employee" />
+          </div>
+          <details className="task-history">
+            <summary>
+              <History />
+              История изменений
+            </summary>
+            <Events id={id} />
+          </details>
         </div>
       )}
     </article>
