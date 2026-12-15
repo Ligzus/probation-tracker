@@ -138,6 +138,8 @@ npm run build
 
 [Логотип Uzum](https://uzum.com/images/logo/logo.svg) и [значок вкладки](https://uzum.com/favicon/favicon-32x32.png) взяты с официального сайта и включены в статическую сборку.
 
+Для заголовков и навигации используется установленный на устройстве TT Uzum. При его отсутствии используется Inter из локальной сборки. Основной текст и поля ввода набраны Inter. Файлы TT Uzum с внешних сайтов не загружаются. Ориентиры по типографике, цветам и оформлению форм — [Uzum People](https://people.uzum.com/career/ru/) и [Uzum](https://uzum.com/ru/).
+
 ## Документация платформ
 
 [Firebase Auth](https://firebase.google.com/docs/auth/web/google-signin) · [Многопутевые обновления](https://firebase.google.com/docs/database/web/read-and-write) · [Условия правил](https://firebase.google.com/docs/database/security/rules-conditions) · [Тесты правил](https://firebase.google.com/docs/rules/unit-tests) · [Эмулятор входа](https://firebase.google.com/docs/emulator-suite/connect_auth) · [Vite](https://vite.dev/guide/static-deploy.html) · [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)

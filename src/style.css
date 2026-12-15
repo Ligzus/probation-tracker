@@ -1,21 +1,23 @@
 @import "tailwindcss" source(none);
 @source "./main.tsx";
 @source "./ui.tsx";
+/* Use the installed corporate typeface without loading third-party fonts. */
 :root {
-  font-family: "Inter Variable", sans-serif;
-  --bg: #f7f7f9;
+  --body-font: "Inter Variable", "Inter", system-ui, sans-serif;
+  --heading-font: "TT Uzum", var(--body-font);
+  font-family: var(--body-font);
+  --bg: #f2f4f7;
   --white: #fff;
   --ink: #1f2026;
-  --text: #383941;
-  --muted: #696b78;
-  --line: #e7e7ec;
+  --text: #313237;
+  --muted: #656773;
+  --line: #e6e8ed;
   --p: #7000ff;
-  --soft: #f1edff;
-  --track: #eef0f6;
-  --mint: #078662;
-  --shadow: none;
+  --soft: #e5e5ff;
+  --track: #f0f2f5;
+  --lavender: #8a66ff;
+  --panel: #f9faff;
   color-scheme: light;
-  --sky: #f4f1ff;
   color: var(--ink);
   background: white;
   font-size: 14px;
@@ -47,22 +49,30 @@ button {
 h1,
 h2,
 h3,
-.brand,
+.taskname,
+nav button,
+.official {
+  font-family: var(--heading-font);
+}
+h1,
+h2,
+h3,
 strong,
 b {
-  font-weight: 630;
+  font-weight: 600;
 }
 h1 {
-  font-size: 29px;
-  letter-spacing: -1.05px;
+  font-size: 32px;
+  letter-spacing: -0.035em;
   line-height: 1.25;
 }
 h2 {
-  font-size: 17px;
-  letter-spacing: -0.48px;
+  font-size: 20px;
+  line-height: 24px;
+  letter-spacing: -0.025em;
 }
 h3 {
-  font-size: 14px;
+  font-size: 16px;
   margin-bottom: 10px;
   letter-spacing: -0.2px;
 }
@@ -81,8 +91,9 @@ input[type="checkbox"] {
 button,
 summary,
 select {
-  font-size: 13px;
-  font-weight: 510;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
   color: var(--text);
   transition:
     background 0.16s,
@@ -93,12 +104,11 @@ button,
 select,
 .search {
   justify-content: center;
-  border-radius: 9px;
-  min-height: 37px;
+  border-radius: 10px;
+  min-height: 40px;
   padding: 0 13px;
   border: 1px solid var(--line);
   background: var(--white);
-  box-shadow: var(--shadow);
   white-space: nowrap;
 }
 button:hover,
@@ -194,8 +204,9 @@ summary::-webkit-details-marker {
   white-space: nowrap;
 }
 .meter {
-  background: var(--track);
+  background: var(--soft);
   height: 6px;
+  margin: 12px 0;
   border-radius: 9px;
   overflow: hidden;
 }
@@ -241,9 +252,9 @@ summary::-webkit-details-marker {
 }
 .item {
   justify-content: space-between;
-  padding: 6px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 14px;
 }
 .item > .row {
   gap: 0;
@@ -265,12 +276,12 @@ input[type="checkbox"] {
   color: var(--muted);
 }
 .notes {
-  border-radius: 11px;
-  padding: 16px;
-  background: white;
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--bg);
 }
 .notes.manager {
-  background: color-mix(in srgb, var(--soft), var(--white) 35%);
+  background: color-mix(in srgb, var(--soft), white 55%);
 }
 .notes article,
 .events article {
@@ -279,8 +290,8 @@ input[type="checkbox"] {
   font-size: 13px;
 }
 .rich {
-  line-height: 1.65;
-  font-size: 13px;
+  line-height: 1.55;
+  font-size: 14px;
   color: var(--text);
 }
 .rich p {
@@ -332,25 +343,48 @@ footer {
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(94%, 530px);
-  padding: 23px;
+  padding: 24px;
   max-height: 92dvh;
   overflow: auto;
 }
 form label {
   display: block;
   font-size: 13px;
-  font-weight: 540;
-  margin: 15px 0;
+  font-weight: 500;
+  color: var(--text);
+  margin: 16px 0;
 }
 form input,
 textarea {
   width: 100%;
   display: block;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  margin-top: 5px;
-  padding: 8px 11px;
-  font-weight: 400;
+  border: 1px solid transparent;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 12px;
+  margin-top: 6px;
+  padding: 12px 16px;
+  font: 400 16px/22px var(--body-font);
+  transition:
+    background-color 0.16s,
+    border-color 0.16s;
+}
+form input:hover,
+textarea:hover {
+  background: var(--line);
+}
+form input:focus,
+textarea:focus {
+  background: var(--white);
+  border-color: var(--ink);
+  outline: 2px solid var(--soft);
+}
+form button:not(.primary) {
+  background: var(--track);
+  border-color: transparent;
+}
+form button:not(.primary):hover {
+  background: var(--line);
 }
 form .row {
   margin-top: 20px;
@@ -373,10 +407,10 @@ button.primary {
   padding: 0 16px;
   min-height: 40px;
   border-radius: 10px;
-  font-weight: 580;
+  font-weight: 500;
 }
 button.primary:hover {
-  background: #5900d1;
+  background: #5000b5;
 }
 .wrap {
   width: min(94%, 980px);
@@ -405,6 +439,7 @@ nav button {
   border-bottom: 2px solid transparent;
   padding-top: 2px;
   font-size: 14px;
+  font-weight: 600;
 }
 nav button:hover {
   background: none;
@@ -441,22 +476,14 @@ nav button[aria-current] {
 .modal {
   border: 1px solid var(--line);
   background: white;
-  border-radius: 14px;
-  box-shadow: 0 6px 32px #22203312;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px #1f202614;
 }
 .menu > summary:hover {
   background: var(--bg);
 }
 .screen {
   padding: 46px 0 65px;
-}
-h1 {
-  font-weight: 660;
-  letter-spacing: -1.15px;
-  font-size: 32px;
-}
-h2 {
-  font-weight: 620;
 }
 .intro {
   align-items: flex-start;
@@ -469,13 +496,13 @@ h2 {
   line-height: 1.55;
 }
 .people h1 {
-  font-weight: 490;
+  font-weight: 500;
   margin-bottom: 12px;
 }
 .people strong {
   display: inline-block;
   max-width: 100%;
-  font-weight: 710;
+  font-weight: 700;
 }
 .people span {
   color: var(--muted);
@@ -492,8 +519,8 @@ h2 {
   height: 22px;
 }
 .overview {
-  background: #f7f6fa;
-  border-radius: 16px;
+  background: var(--panel);
+  border-radius: 24px;
   padding: 24px 28px;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -501,9 +528,9 @@ h2 {
 }
 .overview h2,
 .official {
-  font-size: 16px;
-  font-weight: 590;
-  letter-spacing: -0.35px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 .overview section > .row {
   min-height: 28px;
@@ -514,23 +541,15 @@ h2 {
 .overview .icon {
   min-height: 26px;
 }
-.meter {
-  background: #e6e4ec;
-  height: 5px;
-  margin: 12px 0;
-}
-.meter i {
-  background: var(--p);
-}
 .overview section + section .meter i {
-  background: #a27aef;
+  background: var(--lavender);
 }
 .breakdown summary,
 .range,
 .breakdown p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
-  font-weight: 430;
+  font-weight: 400;
   line-height: 20px;
 }
 .breakdown summary {
@@ -548,13 +567,15 @@ h2 {
   margin-top: 6px;
 }
 .toolbar {
-  margin: 38px 0 14px;
+  margin: 36px 0 16px;
   gap: 12px;
 }
 .toolbar h2 {
   margin-right: auto;
   font-size: 22px;
-  letter-spacing: -0.7px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 .searchToggle {
   height: 40px;
@@ -608,12 +629,12 @@ h2 {
   white-space: normal;
 }
 .summary:hover {
-  background: #faf9fd;
+  background: var(--panel);
 }
 .taskname {
-  font-size: 16px;
-  font-weight: 550;
-  letter-spacing: -0.28px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
   line-height: 1.5;
   overflow-wrap: anywhere;
   color: var(--ink);
@@ -621,13 +642,13 @@ h2 {
 .num,
 .fraction {
   font-size: 14px;
-  font-weight: 430;
+  font-weight: 400;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .badge {
   font-size: 13px;
-  font-weight: 450;
+  font-weight: 500;
   gap: 8px;
   color: var(--text);
 }
@@ -645,16 +666,16 @@ h2 {
   background: #b1b2bc;
 }
 .doing {
-  color: #215fc8;
+  color: #2a5caf;
 }
 .review {
-  color: #b25a00;
+  color: #a64d0f;
 }
 .changes {
-  color: #ce3434;
+  color: #c32735;
 }
 .done {
-  color: #00845d;
+  color: #2f7446;
 }
 .details {
   border-top: 0;
@@ -664,12 +685,6 @@ h2 {
   font-size: 12px;
   color: var(--muted);
   margin-top: 15px;
-}
-.notes {
-  background: var(--bg);
-}
-.notes.manager {
-  background: #f6f2ff;
 }
 .task-content .item > .row:last-child {
   gap: 0;
@@ -803,8 +818,9 @@ footer {
   }
   .overview {
     grid-template-columns: 1fr;
-    gap: 17px;
-    padding: 16px 18px;
+    gap: 16px;
+    border-radius: 16px;
+    padding: 16px;
   }
   .overview h2,
   .official {
@@ -812,7 +828,7 @@ footer {
   }
   .meter {
     margin: 7px 0;
-    height: 4px;
+    height: 5px;
   }
   .range,
   .breakdown summary,
@@ -827,9 +843,9 @@ footer {
     font-size: 19px;
   }
   .toolbar .primary {
-    min-height: 36px;
+    min-height: 40px;
     padding: 0 12px;
-    font-size: 12px;
+    font-size: 13px;
     gap: 5px;
   }
   .summary {
@@ -866,9 +882,9 @@ footer {
   .item > .row:last-child {
     margin-left: auto;
   }
-  form input,
-  textarea {
-    font-size: 16px;
+  .notes,
+  .modal {
+    padding: 16px;
   }
   .toast {
     width: 90%;
@@ -893,9 +909,7 @@ footer {
     display: block;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font:
-      11pt/1.55 "Inter Variable",
-      sans-serif;
+    font: 11pt/1.55 var(--body-font);
   }
   .printing h2 {
     break-after: avoid;
