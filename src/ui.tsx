@@ -10,18 +10,11 @@ import {
   Plus,
   Link2,
   Copy,
-  CalendarClock,
   Archive,
   CheckCircle2,
   RotateCcw,
   ChevronDown,
-  MessageSquare,
   History,
-  Files,
-  NotebookPen,
-  Workflow,
-  PanelsTopLeft,
-  ListChecks,
   Send,
 } from "lucide-react";
 import Markdown from "react-markdown";
@@ -31,7 +24,6 @@ import {
   date,
   entries,
   links,
-  percent,
   roles,
   safeUrl,
   statuses,
@@ -44,7 +36,7 @@ import {
   type Note,
   type Status,
 } from "./model";
-import { key, type Change } from "./firebase";
+import { key, type Change } from "./browser";
 
 export type Field = [
   name: string,
@@ -65,6 +57,7 @@ export const Context = createContext<{
   uid: string;
   role: Role;
   isLead: boolean;
+  solo: boolean;
   edit: (e: Editor) => void;
   copy: (v: string) => void;
   save: (changes: Change[], task: string, message: string) => Promise<boolean>;
@@ -278,7 +271,8 @@ export function editTask(
   });
 }
 export function Notes({ id = "", role }: { id?: string; role: Role }) {
-  const { plan, users, uid, role: me, edit, save } = useBoard();
+  const { plan, users, uid, role: viewer, edit, save, solo } = useBoard();
+  const me = solo ? role : viewer;
   const notes = id ? plan.details?.[id]?.comments : plan.final;
   function open(k = key(), n?: Note, reply = "") {
     edit({
@@ -379,7 +373,8 @@ export function Events({ id, go }: { id?: string; go?: (id: string) => void }) {
       {list.map(([k, a]) => (
         <article key={k}>
           <small>
-            {users[a.role]} · {date(a.at, true)}
+            {a.author === "local" ? "В этом браузере" : users[a.role]} ·{" "}
+            {date(a.at, true)}
           </small>
           <div>{a.message}</div>
           {go && plan.tasks?.[a.task] && (
@@ -591,8 +586,6 @@ export function Card({
     t.at,
     ...entries(plan.activity).map(([, a]) => (a.task === id ? a.at : 0)),
   );
-  const i = (num - 1) % 4,
-    Symbol = [Files, NotebookPen, Workflow, PanelsTopLeft][i];
   function update(fields: object, msg: string) {
     return save([["tasks/" + id, t, fields]], id, msg + " · " + t.title);
   }
@@ -610,46 +603,13 @@ export function Card({
       className={"card surface " + (open ? "expanded" : "")}
     >
       <button className="summary" aria-expanded={open} onClick={toggle}>
-        <span className={"stamp tone" + i}>
-          <Symbol />
-        </span>
-        <span className="maintext">
-          <strong>
-            <span className="num">{String(num).padStart(2, "0")}</span>
-            {t.title}
-          </strong>
-          <span className="brief">
-            {t.description
-              .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-              .replace(/[*#_`]/g, "") || "Нет описания"}
-          </span>
-          <span className="meta row">
-            <span>
-              <Link2 />
-              {links(d).length}
-            </span>
-            <span>
-              <MessageSquare />
-              {entries(d?.comments).length}
-            </span>
-            {t.due && (
-              <span>
-                <CalendarClock />
-                {date(t.due)}
-              </span>
-            )}
-            <span>Обновлено {date(last)}</span>
-          </span>
-        </span>
-        <span className="mini">
-          <span className="row between">
-            <span className="row">
-              <ListChecks />
-              {n} из {items.length}
-            </span>
-            <b>{percent(n, items.length)}%</b>
-          </span>
-          <Meter n={percent(n, items.length)} />
+        <span className="num">{num}.</span>
+        <span className="taskname">{t.title}</span>
+        <span
+          className="fraction"
+          aria-label={"Подзадачи " + n + " из " + items.length}
+        >
+          {n} / {items.length}
         </span>
         <span className={"badge " + t.status}>
           <i />
@@ -707,12 +667,15 @@ export function Card({
                 <Archive />
               </Icon>
             )}
-            {!isLead && writable && t.status !== "review" && (
-              <button className="primary" onClick={() => change("review")}>
-                <Send />
-                На проверку
-              </button>
-            )}
+            {(!isLead || board.solo) &&
+              writable &&
+              t.status !== "review" &&
+              t.status !== "done" && (
+                <button className="primary" onClick={() => change("review")}>
+                  <Send />
+                  На проверку
+                </button>
+              )}
             {isLead && !t.archived && t.status === "review" && (
               <button onClick={() => change("changes")}>
                 <RotateCcw />
@@ -737,6 +700,11 @@ export function Card({
                 "Подтверждение руководителя"
               )}
             </label>
+          </div>
+          <div className="metadata">
+            Обновлено {date(last)} · Ссылки {links(d).length} · Комментарии{" "}
+            {entries(d?.comments).length}
+            {t.due && " · Срок " + date(t.due)}
           </div>
           <div className="columns">
             <div>

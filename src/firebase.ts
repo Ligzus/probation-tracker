@@ -1,12 +1,9 @@
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
-  setPersistence,
-  browserSessionPersistence,
   connectAuthEmulator,
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithCredential,
 } from "firebase/auth";
 import {
   getDatabase,
@@ -17,28 +14,7 @@ import {
   push,
 } from "firebase/database";
 import type { Role, Meta } from "./model";
-export const personal =
-  import.meta.env.DEV && import.meta.env.MODE === "desktop";
-const local =
-  personal || (import.meta.env.DEV && import.meta.env.MODE === "emulator");
-export async function enter(role: Role) {
-  if (!personal) throw Error();
-  await setPersistence(auth, browserSessionPersistence);
-  const email =
-    role === "employee" ? "staff@example.test" : "lead@example.test";
-  return signInWithCredential(
-    auth,
-    GoogleAuthProvider.credential(
-      JSON.stringify({
-        sub: role,
-        email,
-        email_verified: true,
-        iss: "https://accounts.google.com",
-        aud: "demo-probation",
-      }),
-    ),
-  );
-}
+const local = import.meta.env.DEV && import.meta.env.MODE === "emulator";
 const app = initializeApp(
   local
     ? {

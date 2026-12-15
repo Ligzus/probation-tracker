@@ -2,9 +2,10 @@ import { readFileSync, readdirSync } from "node:fs";
 const config = JSON.parse(process.env.VITE_FIREBASE_CONFIG || "{}");
 const keys = ["apiKey", "appId", "authDomain", "projectId", "databaseURL"];
 if (
-  Object.keys(config).length !== keys.length ||
-  keys.some((k) => typeof config[k] !== "string" || !config[k]) ||
-  !config.databaseURL.startsWith("https://")
+  process.env.VITE_FIREBASE_CONFIG &&
+  (Object.keys(config).length !== keys.length ||
+    keys.some((k) => typeof config[k] !== "string" || !config[k]) ||
+    !config.databaseURL.startsWith("https://"))
 )
   throw Error("Проверьте VITE_FIREBASE_CONFIG. Публикация остановлена.");
 for (const name of readdirSync("dist", { recursive: true })) {

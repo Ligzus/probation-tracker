@@ -127,3 +127,33 @@ it("rejects forged authors, revisions and activity mutations", async () => {
     await remove(ref(ctx.database(), path + "activity/a"));
   });
 });
+it("only the manager edits plan names without changing access", async () => {
+  const m = user("lead"),
+    s = user(),
+    names = path + "names";
+  const profile = {
+    employee: "Учебный сотрудник",
+    manager: "Учебный руководитель",
+  };
+  await assertFails(set(ref(s, names), { ...profile, ...meta() }));
+  await assertFails(
+    set(ref(m, names), { ...profile, ...meta("lead"), employee: "  " }),
+  );
+  await assertFails(
+    set(ref(m, names), { ...profile, ...meta("lead"), role: "manager" }),
+  );
+  await assertSucceeds(set(ref(m, names), { ...profile, ...meta("lead") }));
+  await assertFails(
+    update(ref(s, names), {
+      manager: "test",
+      by: "staff",
+      rev: 2,
+      at: serverTimestamp(),
+    }),
+  );
+  await assertFails(set(ref(m, "access/main/employee"), "lead@example.test"));
+  await assertFails(remove(ref(m, names)));
+  await env.withSecurityRulesDisabled(async (ctx) =>
+    remove(ref(ctx.database(), names)),
+  );
+});

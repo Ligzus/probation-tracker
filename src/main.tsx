@@ -1,48 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { onValue, ref, get } from "firebase/database";
+import { lazy, Suspense } from "react";
 import {
-  LayoutGrid,
-  History,
-  Flag,
-  Sun,
-  Moon,
-  Monitor,
   ChevronDown,
-  Download,
   Plus,
-  CloudCheck,
-  CloudOff,
   Search,
-  SlidersHorizontal,
-  ChevronsUpDown,
-  ChevronsDownUp,
-  CalendarDays,
   Pencil,
-  UserRound,
-  UsersRound,
   LogOut,
   Copy,
   FileDown,
   Printer,
-  Clock3,
-  CircleCheck,
-  LoaderCircle,
-  Eye,
-  ArrowRight,
-  ShieldCheck,
+  Ellipsis,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import {
-  auth,
-  db,
-  root,
-  enter,
-  personal,
-  login,
-  commit,
+  current,
+  saveBrowser,
+  subscribe,
+  localUid,
   type Change,
-} from "./firebase";
+} from "./browser";
 import {
   Context,
   Form,
@@ -71,171 +49,42 @@ import {
   type Role,
 } from "./model";
 import mark from "../mark.svg";
-import mountain from "./mountain.svg";
+
 import "@fontsource-variable/inter";
 import "./style.css";
-type Workspace = { users: Users; plans: { main: Plan } };
-function Brand() {
-  return (
-    <div className="brand row">
-      <img src={mark} alt="" />
-      Трекер
-    </div>
-  );
+export function Brand() {
+  return <img className="mark" src={mark} alt="" />;
 }
-function Gate({
-  message,
-  action,
-  label,
-}: {
-  message: string;
-  action?: () => void;
-  label?: string;
-}) {
+function LocalBoard() {
+  const [ws, set] = useState(current);
+  useEffect(() => subscribe(set), []);
+  const plan = ws.plans.main;
   return (
-    <main className="gate">
-      <div className="surface">
-        <Brand />
-        <img src={mountain} className="banner" alt="" />
-        <h1>Испытательный срок</h1>
-        <p>{message}</p>
-        {action && (
-          <button className="primary" onClick={action}>
-            {label}
-            <ArrowRight />
-          </button>
-        )}
-      </div>
-    </main>
+    <Board
+      uid={localUid}
+      role="manager"
+      users={plan.names ?? ws.users}
+      plan={plan}
+      online
+      write={(_, role, changes, id, message) =>
+        saveBrowser(role, changes, id, message)
+      }
+    />
   );
 }
 function App() {
-  const [user, setUser] = useState<User | null>(),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
-  if (user === undefined) return <Gate message="Подключение…" />;
-  if (!user && personal)
+  if (
+    import.meta.env.MODE === "emulator" ||
+    import.meta.env.VITE_FIREBASE_CONFIG
+  ) {
+    const Remote = lazy(() => import("./Cloud"));
     return (
-      <main className="gate">
-        <div className="surface">
-          <Brand />
-          <img src={mountain} className="banner" alt="" />
-          <h1>Испытательный срок</h1>
-          <p>
-            {error ||
-              "Локальная версия с учебными данными. Выберите роль для входа."}
-          </p>
-          {(["employee", "manager"] as const).map((r) => (
-            <button
-              key={r}
-              disabled={busy}
-              className={r === "employee" ? "primary" : "mt-2"}
-              onClick={() => {
-                setBusy(true);
-                enter(r)
-                  .catch(() =>
-                    setError("Не удалось войти. Проверьте локальный эмулятор."),
-                  )
-                  .finally(() => setBusy(false));
-              }}
-            >
-              {roles[r]}
-              <ArrowRight />
-            </button>
-          ))}
-        </div>
-      </main>
+      <Suspense fallback="Загрузка…">
+        <Remote />
+      </Suspense>
     );
-  if (!user)
-    return (
-      <Gate
-        message={
-          error ||
-          "Войдите с разрешённым аккаунтом Google, чтобы открыть свой план."
-        }
-        label={busy ? "Вход…" : "Войти через Google"}
-        action={
-          busy
-            ? undefined
-            : () => {
-                setBusy(true);
-                setError("");
-                login()
-                  .catch(() =>
-                    setError(
-                      "Вход не выполнен. Разрешите всплывающие окна и попробуйте ещё раз.",
-                    ),
-                  )
-                  .finally(() => setBusy(false));
-              }
-        }
-      />
-    );
-  return <Session key={user.uid} user={user} />;
-}
-function logout() {
-  void signOut(auth).then(() => location.reload());
-}
-function Session({ user }: { user: User }) {
-  const [role, setRole] = useState<Role>(),
-    [ws, setWs] = useState<Workspace>(),
-    [denied, setDenied] = useState(false);
-  const [online, setOnline] = useState(false);
-  useEffect(() => {
-    let valid = true;
-    const off = onValue(ref(db, ".info/connected"), (s) =>
-      setOnline(s.val() === true),
-    );
-    const stop = onValue(
-      ref(db, root),
-      (s) => {
-        if (s.exists()) setWs(s.val());
-        else setDenied(true);
-      },
-      () => {
-        setDenied(true);
-        setWs(undefined);
-      },
-    );
-    void Promise.any(
-      (["manager", "employee"] as const).map(async (r) => {
-        const s = await get(ref(db, "access/main/" + r));
-        if (s.val() !== user.email) throw Error();
-        return r;
-      }),
-    )
-      .then((r) => {
-        if (valid) setRole(r);
-      })
-      .catch(() => {
-        if (valid) setDenied(true);
-      });
-    return () => {
-      valid = false;
-      stop();
-      off();
-    };
-  }, [user]);
-  if (denied)
-    return (
-      <Gate
-        message="Нет доступа к плану. Проверьте аккаунт и подключение."
-        action={logout}
-        label="Выйти"
-      />
-    );
-  if (!role || !ws?.plans?.main)
-    return <Gate message="Загружаем план…" action={logout} label="Выйти" />;
-  return (
-    <Board
-      uid={user.uid}
-      role={role}
-      users={ws.users}
-      plan={ws.plans.main}
-      online={online}
-    />
-  );
+  }
+  return <LocalBoard />;
 }
 function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
   const box = useRef<HTMLDetailsElement>(null);
@@ -265,13 +114,23 @@ function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
     </details>
   );
 }
-function Board({
+export function Board({
+  write,
+  exit,
   uid,
   role,
   users,
   plan,
   online,
 }: {
+  write: (
+    uid: string,
+    role: Role,
+    changes: Change[],
+    id: string,
+    message: string,
+  ) => Promise<void>;
+  exit?: () => void;
   uid: string;
   role: Role;
   users: Users;
@@ -285,7 +144,7 @@ function Board({
     [open, setOpen] = useState<string[]>([]),
     [filter, setFilter] = useState(""),
     [q, search] = useState(""),
-    [theme, setTheme] = useState(localStorage.theme || "system"),
+    [tools, setTools] = useState(false),
     [today, setToday] = useState(new Date());
   const timer = useRef(0),
     isLead = role === "manager";
@@ -293,10 +152,6 @@ function Board({
     const t = setInterval(() => setToday(new Date()), 60000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => {
-    localStorage.theme = theme;
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
   useEffect(() => {
     function warn(e: BeforeUnloadEvent) {
       if (pending || editor) {
@@ -332,7 +187,7 @@ function Board({
   async function save(changes: Change[], id: string, message: string) {
     setPending((n) => n + 1);
     try {
-      await commit(uid, role, changes, id, message);
+      await write(uid, role, changes, id, message);
       return true;
     } catch {
       toast(
@@ -349,7 +204,8 @@ function Board({
       () => toast("Нет доступа к буферу обмена"),
     );
   }
-  const board = { uid, role, isLead, users, plan, edit, copy, save };
+  const solo = uid === localUid;
+  const board = { solo, uid, role, isLead, users, plan, edit, copy, save };
   const all = entries(plan.tasks),
     s = summary(plan),
     p = plan.period,
@@ -374,7 +230,6 @@ function Board({
   );
   const allOpen = visible.every(([k]) => open.includes(k));
   const last = Math.max(p.at, ...entries(plan.activity).map(([, a]) => a.at));
-  const ThemeIcon = theme === "dark" ? Moon : theme === "light" ? Sun : Monitor;
   function download() {
     const url = URL.createObjectURL(
         new Blob([report(plan, users)], {
@@ -393,75 +248,64 @@ function Board({
         <div className="wrap row">
           <Brand />
           <nav>
-            {[LayoutGrid, History, Flag].map((I, i) => (
+            {["План", "Активность", "Итоги"].map((label, i) => (
               <button
                 key={i}
                 aria-current={tab === i ? "page" : undefined}
                 onClick={() => setTab(i)}
               >
-                <I />
-                {["Обзор", "Активность", "Итоги"][i]}
+                {label}
               </button>
             ))}
           </nav>
           <div className="right row">
             <span
-              className={"connection row " + (!online ? "offline" : "")}
+              className={"connection " + (!online ? "offline" : "")}
               title={
-                !online
-                  ? "Нет связи"
-                  : pending
-                    ? "Сохранение"
-                    : "Синхронизировано"
-              }
-            >
-              {online ? <CloudCheck /> : <CloudOff />}
-              <span className={pending || !online ? "warning" : ""}>
-                {pending
-                  ? "Не сохранено · " + pending
+                solo
+                  ? "Локальный план"
                   : online
                     ? "Синхронизировано"
-                    : "Нет связи"}
-              </span>
+                    : "Нет связи"
+              }
+            >
+              {pending
+                ? "Не сохранено · " + pending
+                : !online
+                  ? "Нет связи"
+                  : null}
             </span>
-            <Menu
-              label={
-                <span title="Тема">
-                  <ThemeIcon />
-                </span>
-              }
-            >
-              {[Sun, Moon, Monitor].map((I, i) => (
-                <button
-                  key={i}
-                  onClick={() => setTheme(["light", "dark", "system"][i])}
-                >
-                  <I />
-                  {["Светлая", "Тёмная", "Системная"][i]}
+            {solo ? (
+              <span
+                className="local-note"
+                title="Данные хранятся только в этом браузере"
+              >
+                Только в этом браузере
+              </span>
+            ) : (
+              <Menu
+                label={
+                  <>
+                    <span className="avatar">
+                      {users[role]
+                        .split(" ")
+                        .map((x) => x[0])
+                        .slice(0, 2)
+                        .join("")}
+                    </span>
+                    <ChevronDown />
+                  </>
+                }
+              >
+                <b>{users[role]}</b>
+                <small>{roles[role]}</small>
+                <small>{online ? "Синхронизировано" : "Нет связи"}</small>
+                <button disabled={!!pending} onClick={exit}>
+                  <LogOut />
+                  Выйти
                 </button>
-              ))}
-            </Menu>
-            <Menu
-              label={
-                <>
-                  <span className="avatar">
-                    {users[role]
-                      .split(" ")
-                      .map((x) => x[0])
-                      .slice(0, 2)
-                      .join("")}
-                  </span>
-                  <ChevronDown />
-                </>
-              }
-            >
-              <b>{users[role]}</b>
-              <small>{roles[role]}</small>
-              <button disabled={!!pending} onClick={logout}>
-                <LogOut />
-                Выйти
-              </button>
-            </Menu>
+              </Menu>
+            )}
           </div>
         </div>
       </header>
@@ -469,112 +313,112 @@ function Board({
         {tab === 0 ? (
           <>
             <div className="intro row between">
-              <div>
-                <div className="row">
-                  <h1>Испытательный срок</h1>
-                  <span className="badge live">
-                    <i />
-                    {cal.state}
+              <h1>Испытательный срок</h1>
+              <Menu
+                label={
+                  <span
+                    aria-label="Действия с планом"
+                    title="Действия с планом"
+                  >
+                    <Ellipsis />
                   </span>
-                </div>
-                <div className="people row">
-                  <span>
-                    <UserRound />
-                    {users.employee}
-                  </span>
-                  <span>
-                    <UsersRound />
-                    Руководитель — {users.manager}
-                  </span>
-                </div>
-              </div>
-              <div className="row tools">
-                <Menu
-                  label={
-                    <>
-                      <Download />
-                      Экспорт
-                      <ChevronDown />
-                    </>
+                }
+              >
+                <button onClick={() => copy(report(plan, users, true))}>
+                  <Copy />
+                  Краткий отчёт
+                </button>
+                <button onClick={download}>
+                  <FileDown />
+                  План в Markdown
+                </button>
+                <button onClick={() => window.print()}>
+                  <Printer />
+                  Печать или PDF
+                </button>
+                <button
+                  onClick={() =>
+                    setOpen(allOpen ? [] : visible.map(([id]) => id))
                   }
                 >
-                  <button onClick={() => copy(report(plan, users, true))}>
-                    <Copy />
-                    Краткий отчёт
-                  </button>
-                  <button onClick={download}>
-                    <FileDown />
-                    План в Markdown
-                  </button>
-                  <button onClick={() => window.print()}>
-                    <Printer />
-                    Печать или PDF
-                  </button>
-                </Menu>
-                <button className="primary" onClick={() => editTask(board)}>
-                  <Plus />
-                  Добавить задачу
+                  {allOpen ? "Свернуть все" : "Развернуть все"}
                 </button>
-              </div>
+              </Menu>
             </div>
-            <div className="dash">
-              <section className="surface stats">
-                <h2>Прогресс задач</h2>
-                <div className="statrow">
-                  <div className="ring">
-                    <svg viewBox="0 0 120 120">
-                      <circle cx="60" cy="60" r="53" />
-                      <circle
-                        className="arc"
-                        cx="60"
-                        cy="60"
-                        r="53"
-                        pathLength="100"
-                        strokeDasharray={s.progress + " 100"}
-                      />
-                    </svg>
-                    <b>{s.progress}%</b>
-                  </div>
-                  <div className="counts">
-                    <div>
-                      <CircleCheck />
-                      Принято
-                      <b>
-                        {s.approved} из {s.total}
-                      </b>
-                    </div>
-                    <div>
-                      <LoaderCircle />В работе<b>{s.active}</b>
-                    </div>
-                    <div>
-                      <Eye />
-                      На проверке<b>{s.review}</b>
-                    </div>
-                  </div>
-                </div>
-                <div className="row between sub">
-                  <span>
-                    Подзадачи{" "}
-                    <b>
-                      {s.completed} из {s.sub}
-                    </b>
-                  </span>
-                  <b>{percent(s.completed, s.sub)}%</b>
-                </div>
-                <Meter n={percent(s.completed, s.sub)} />
-              </section>
-              <section className="surface calendar">
-                <img src={mountain} alt="" />
+            <div className="people row">
+              <span>
+                Сотрудник <b>{users.employee}</b>
+              </span>
+              <span>
+                Руководитель <b>{users.manager}</b>
+              </span>
+              {isLead && (
+                <Icon
+                  label="Изменить имена"
+                  act={() =>
+                    edit({
+                      title: "Участники плана",
+                      fields: [
+                        [
+                          "employee",
+                          "Сотрудник",
+                          users.employee,
+                          "text",
+                          true,
+                          100,
+                        ],
+                        [
+                          "manager",
+                          "Руководитель",
+                          users.manager,
+                          "text",
+                          true,
+                          100,
+                        ],
+                      ],
+                      save: (v) =>
+                        save(
+                          [["names", plan.names, v]],
+                          "",
+                          "Изменены имена участников",
+                        ),
+                    })
+                  }
+                >
+                  <Pencil />
+                </Icon>
+              )}
+            </div>
+            <div className="overview">
+              <section>
                 <div className="row between">
                   <h2>
-                    Срок испытания{" "}
-                    <small>
-                      ·{" "}
-                      {Math.round(
-                        (Date.parse(p.end) - Date.parse(p.start)) / 86400000,
-                      )}{" "}
-                      дн.
-                    </small>
+                    Принято {s.approved} из {s.total} задач
+                  </h2>
+                  <b className="official">{s.progress}%</b>
+                </div>
+                <Meter n={s.progress} />
+                <details className="breakdown">
+                  <summary>
+                    Подзадачи · {s.completed} из {s.sub}
+                    <ChevronDown />
+                  </summary>
+                  <p>
+                    В работе — {s.active} · На проверке — {s.review} · Подзадачи
+                    — {percent(s.completed, s.sub)}%
+                  </p>
+                </details>
+              </section>
+              <section>
+                <div className="row between">
+                  <h2>
+                    {cal.state === "Завершён"
+                      ? "Срок завершён"
+                      : cal.state === "Не начался"
+                        ? "Срок ещё не начался"
+                        : cal.left === 0
+                          ? "Последний день"
+                          : cal.left + " " + dayWord(cal.left) + " до конца"}
                   </h2>
                   {isLead && (
                     <Icon
@@ -599,39 +443,48 @@ function Board({
                     </Icon>
                   )}
                 </div>
-                <div className="deadline">
-                  <b>{cal.left}</b> {dayWord(cal.left)} <span>осталось</span>
-                </div>
-                <div className="row range">
-                  <CalendarDays />
+                <Meter n={cal.progress} />
+                <div
+                  className="range"
+                  title={"Прошло " + cal.progress + "% времени"}
+                >
                   {date(p.start)} — {date(p.end)}
                 </div>
-                <div className="row between sub">
-                  <span>
-                    <Clock3 />
-                    Прошло времени
-                  </span>
-                  <b>{cal.progress}%</b>
-                </div>
-                <Meter n={cal.progress} />
               </section>
             </div>
             <div className="toolbar row">
-              <h2>
-                Задачи <span>{visible.length}</span>
-              </h2>
-              <label className="search row">
-                <Search />
-                <input
-                  type="search"
-                  placeholder="Поиск задач"
-                  aria-label="Поиск задач"
-                  value={q}
-                  onChange={(e) => search(e.target.value)}
-                />
-              </label>
-              <label className="filter row">
-                <SlidersHorizontal />
+              <h2>Задачи</h2>
+              <button
+                className={"searchToggle " + (filter || q ? "active" : "")}
+                aria-label="Поиск и фильтр"
+                aria-expanded={tools}
+                onClick={() => {
+                  if (tools) {
+                    setFilter("");
+                    search("");
+                  }
+                  setTools(!tools);
+                }}
+              >
+                {tools ? <X /> : <SlidersHorizontal />}
+              </button>
+              <button className="primary" onClick={() => editTask(board)}>
+                <Plus />
+                Добавить задачу
+              </button>
+            </div>
+            {(tools || q || filter) && (
+              <div className="filters row">
+                <label className="search row">
+                  <Search />
+                  <input
+                    aria-label="Поиск задач"
+                    type="search"
+                    placeholder="Поиск задач"
+                    value={q}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </label>
                 <select
                   aria-label="Фильтр"
                   value={filter}
@@ -645,19 +498,19 @@ function Board({
                   ))}
                   <option value="archive">Архив</option>
                 </select>
-                <ChevronDown />
-              </label>
-              <button
-                className="expand"
-                disabled={!visible.length}
-                onClick={() =>
-                  setOpen(allOpen ? [] : visible.map(([id]) => id))
-                }
-              >
-                {allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
-                {allOpen ? "Свернуть все" : "Развернуть все"}
-              </button>
-            </div>
+                {(q || filter) && (
+                  <button
+                    className="plain"
+                    onClick={() => {
+                      search("");
+                      setFilter("");
+                    }}
+                  >
+                    Сбросить
+                  </button>
+                )}
+              </div>
+            )}
             {visible.map(([id, t]) => (
               <Card
                 key={id}
@@ -689,11 +542,7 @@ function Board({
                 )}
               </div>
             )}
-            <footer className="row">
-              {personal ? "Локально · " : ""}
-              <Clock3 />
-              Последнее обновление · {date(last, true)}
-            </footer>
+            <footer>Обновлено {date(last, true)}</footer>
           </>
         ) : (
           <>
@@ -703,7 +552,6 @@ function Board({
                 <Events go={go} />
               ) : (
                 <>
-                  <ShieldCheck />
                   <Notes role="manager" />
                 </>
               )}

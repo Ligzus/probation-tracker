@@ -9,7 +9,9 @@ async function login(page: Page, id: string) {
   await p.locator("#email-input").fill(id + "@example.test");
   await p.locator("#sign-in").click();
   await expect(
-    page.getByText(id === "other" ? "Нет доступа к плану." : "Прогресс задач"),
+    id === "other"
+      ? page.getByText("Нет доступа к плану.")
+      : page.locator(".overview"),
   ).toBeVisible();
 }
 function button(p: Page, name: string) {
@@ -50,6 +52,13 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
       fullPage: true,
     });
   }
+  await expect(button(a, "Изменить имена")).toHaveCount(0);
+  await button(m, "Изменить имена").click();
+  await m.locator("[name=employee]").fill("Тестовый сотрудник");
+  await m.locator("[name=manager]").fill("Тестовый руководитель");
+  await submit(m);
+  await expect(a.locator(".people")).toContainText("Тестовый сотрудник");
+  await expect(a.locator(".people")).toContainText("Тестовый руководитель");
   await button(m, "Изменить даты").click();
   await m.locator("[name=end]").fill("2027-02-10");
   await submit(m);
@@ -72,7 +81,7 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await submit(a);
   await a.getByLabel("Первый шаг").check();
   await expect(m.getByLabel("Первый шаг")).toBeChecked();
-  await expect(a.locator(".ring")).toHaveText("0%");
+  await expect(a.locator(".official")).toHaveText("0%");
   await button(a, "Добавить ссылку").click();
   await a.locator("[name=title]").fill("Материал");
   await a.locator("[name=url]").fill("https://example.org/");
@@ -109,13 +118,13 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await button(a, "На проверку").click();
   await expect(card(m).locator(".badge")).toHaveText("На проверке");
   await m.getByLabel("Подтвердить выполнение").check();
-  await expect(a.locator(".ring")).toHaveText("20%");
+  await expect(a.locator(".official")).toHaveText("20%");
   await m.screenshot({
     path: "test-results/mobile-details.png",
     fullPage: true,
   });
   await a.reload();
-  await expect(a.locator(".ring")).toHaveText("20%");
+  await expect(a.locator(".official")).toHaveText("20%");
   await m.getByRole("button", { name: "Итоги", exact: true }).click();
   await button(m, "Добавить итоги").click();
   await m.locator("[name=text]").fill("Отзыв");
@@ -131,7 +140,7 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
     a.locator(".screen").getByText("Отзыв", { exact: true }),
   ).toHaveCount(0);
 });
-test("deep link, edits, search, archive, theme, exports", async ({
+test("deep link, edits, search, archive, light theme, exports", async ({
   browser,
 }) => {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -146,6 +155,7 @@ test("deep link, edits, search, archive, theme, exports", async ({
   await card.getByLabel("Изменить подзадачу").first().click();
   await p.locator("[name=text]").fill("Поисковый маркер");
   await submit(p);
+  await button(p, "Поиск и фильтр").click();
   await p.getByLabel("Поиск задач").fill("маркер");
   await expect(p.locator(".card")).toHaveCount(1);
   await p.getByLabel("Поиск задач").fill("");
@@ -153,15 +163,13 @@ test("deep link, edits, search, archive, theme, exports", async ({
   await expect(card.locator(".item")).toHaveCount(4);
   await card.getByLabel("Архивировать").click();
   await expect(card).toHaveCount(0);
-  await p.getByLabel("Фильтр").selectOption("archive");
+  await p.getByLabel("Фильтр", { exact: true }).selectOption("archive");
   await card.getByLabel("Восстановить").click();
-  await p.getByLabel("Фильтр").selectOption("");
+  await p.getByLabel("Фильтр", { exact: true }).selectOption("");
   await expect(card).toBeVisible();
-  await p.getByTitle("Тема").click();
-  await button(p, "Тёмная").click();
-  await expect(p.locator("html")).toHaveAttribute("data-theme", "dark");
-  await p.screenshot({ path: "test-results/dark.png", animations: "disabled" });
-  await p.getByText("Экспорт", { exact: true }).click();
+  await p.emulateMedia({ colorScheme: "dark" });
+  await expect(p.locator("html")).toHaveCSS("color-scheme", "light");
+  await p.getByTitle("Действия с планом").click();
   const file = p.waitForEvent("download");
   await button(p, "План в Markdown").click();
   expect((await file).suggestedFilename()).toEqual("plan.md");

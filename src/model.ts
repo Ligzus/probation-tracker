@@ -58,6 +58,7 @@ export interface Period extends Meta {
 }
 export interface Plan {
   period: Period;
+  names?: Users & Meta;
   tasks?: Record<string, Task>;
   details?: Record<string, Details>;
   activity?: Record<string, Event>;

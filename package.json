@@ -34,6 +34,7 @@
     "unit": "vitest run tests/unit.test.ts",
     "integration": "node scripts/emulator.mjs && vitest run tests/security.test.ts && playwright test",
     "test": "npm run unit && firebase emulators:exec --project demo-probation --only database,auth \"npm run integration\"",
-    "local": "firebase emulators:exec --project demo-probation --only database,auth --import=.private/state --export-on-exit=.private/state \"node scripts/local.mjs\""
+    "local": "vite --open --port 5173 --strictPort",
+    "smoke": "node scripts/smoke.mjs"
   }
 }

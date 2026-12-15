@@ -107,7 +107,9 @@ const comment = entity(
     same("role") +
     "))",
 );
+const nameRule = str(100, 1) + " && newData.val().matches(/.*[^ ].*/)";
 const plan = {
+  names: entity({ employee: nameRule, manager: nameRule }, manager),
   period: entity(
     { start: date, end: date },
     manager + " && " + child("start") + " < " + child("end"),

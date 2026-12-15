@@ -8,6 +8,5 @@ if curl -fsS --max-time 2 http://localhost:5173/ 2>/dev/null | grep -q 'Испы
   open http://localhost:5173/
   exit 0
 fi
-echo 'Открываю локальный трекер. Для остановки нажмите Ctrl+C один раз и дождитесь сохранения.'
-export TRACKER_OPEN=1
+echo 'Открываю локальный трекер. Для остановки нажмите Ctrl+C.'
 exec npm run local
