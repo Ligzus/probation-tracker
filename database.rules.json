@@ -1,0 +1,276 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "access": {
+      "$w": {
+        "employee": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && root.child('access').child($w).child('employee').val() == auth.token.email"
+        },
+        "manager": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && root.child('access').child($w).child('manager').val() == auth.token.email"
+        }
+      }
+    },
+    "workspaces": {
+      "$w": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email))",
+        "plans": {
+          "$p": {
+            "period": {
+              ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email)) && root.child('workspaces').child($w).child('plans').child($p).child('period').exists() && newData.exists() && (root.child('access').child($w).child('manager').val() == auth.token.email && newData.child('start').val() < newData.child('end').val())",
+              ".validate": "newData.child('at').val() == now && newData.child('by').val() == auth.uid && newData.hasChildren([\"rev\",\"by\",\"at\",\"created\",\"author\",\"start\",\"end\"]) && ((!data.exists() && newData.child('rev').val() == 1 && newData.child('created').val() == now && newData.child('author').val() == auth.uid) || (data.exists() && newData.child('created').val() == data.child('created').val() && newData.child('author').val() == data.child('author').val() && newData.child('rev').val() == data.child('rev').val()+1))",
+              "rev": {
+                ".validate": "newData.isNumber()"
+              },
+              "by": {
+                ".validate": "newData.val() == auth.uid"
+              },
+              "at": {
+                ".validate": "newData.val() == now"
+              },
+              "created": {
+                ".validate": "newData.isNumber()"
+              },
+              "author": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+              },
+              "start": {
+                ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-(0[1-9]|1[012])-(0[1-9]|[12]\\d|3[01])$/)"
+              },
+              "end": {
+                ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-(0[1-9]|1[012])-(0[1-9]|[12]\\d|3[01])$/)"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "tasks": {
+              "$t": {
+                ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email)) && root.child('workspaces').child($w).child('plans').child($p).child('period').exists() && newData.exists() && (root.child('access').child($w).child('manager').val() == auth.token.email || (!data.exists() && newData.child('criteria').val() == '' && newData.child('due').val() == '' && newData.child('archived').val() == false && newData.child('weight').val() == 1 && newData.child('status').val() == 'todo') || (data.exists() && data.child('status').val() != 'done' && data.child('archived').val() == false && newData.child('criteria').val() == data.child('criteria').val() && newData.child('due').val() == data.child('due').val() && newData.child('archived').val() == data.child('archived').val() && newData.child('weight').val() == data.child('weight').val() && (newData.child('status').val() == data.child('status').val() || newData.child('status').val().matches(/^(todo|doing|review)$/))))",
+                ".validate": "newData.child('at').val() == now && newData.child('by').val() == auth.uid && newData.hasChildren([\"rev\",\"by\",\"at\",\"created\",\"author\",\"title\",\"description\",\"info\",\"result\",\"criteria\",\"due\",\"archived\",\"weight\",\"status\"]) && ((!data.exists() && newData.child('rev').val() == 1 && newData.child('created').val() == now && newData.child('author').val() == auth.uid) || (data.exists() && newData.child('created').val() == data.child('created').val() && newData.child('author').val() == data.child('author').val() && newData.child('rev').val() == data.child('rev').val()+1))",
+                "rev": {
+                  ".validate": "newData.isNumber()"
+                },
+                "by": {
+                  ".validate": "newData.val() == auth.uid"
+                },
+                "at": {
+                  ".validate": "newData.val() == now"
+                },
+                "created": {
+                  ".validate": "newData.isNumber()"
+                },
+                "author": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+                },
+                "title": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 240"
+                },
+                "description": {
+                  ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 12000"
+                },
+                "info": {
+                  ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 12000"
+                },
+                "result": {
+                  ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 12000"
+                },
+                "criteria": {
+                  ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 12000"
+                },
+                "due": {
+                  ".validate": "newData.val() == '' || (newData.isString() && newData.val().matches(/^\\d{4}-(0[1-9]|1[012])-(0[1-9]|[12]\\d|3[01])$/))"
+                },
+                "archived": {
+                  ".validate": "newData.isBoolean()"
+                },
+                "weight": {
+                  ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 100"
+                },
+                "status": {
+                  ".validate": "newData.val().matches(/^(todo|doing|review|changes|done)$/)"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "details": {
+              "$t": {
+                "checks": {
+                  "$id": {
+                    ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email)) && root.child('workspaces').child($w).child('plans').child($p).child('period').exists() && newData.exists() && (root.child('workspaces').child($w).child('plans').child($p).child('tasks').child($t).child('archived').val() == false && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('workspaces').child($w).child('plans').child($p).child('tasks').child($t).child('status').val() != 'done') && data.child('deleted').val() != true)",
+                    ".validate": "newData.child('at').val() == now && newData.child('by').val() == auth.uid && newData.hasChildren([\"rev\",\"by\",\"at\",\"created\",\"author\",\"text\",\"done\",\"position\",\"deleted\"]) && ((!data.exists() && newData.child('rev').val() == 1 && newData.child('created').val() == now && newData.child('author').val() == auth.uid) || (data.exists() && newData.child('created').val() == data.child('created').val() && newData.child('author').val() == data.child('author').val() && newData.child('rev').val() == data.child('rev').val()+1))",
+                    "rev": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "by": {
+                      ".validate": "newData.val() == auth.uid"
+                    },
+                    "at": {
+                      ".validate": "newData.val() == now"
+                    },
+                    "created": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "author": {
+                      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+                    },
+                    "text": {
+                      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 1500"
+                    },
+                    "done": {
+                      ".validate": "newData.isBoolean()"
+                    },
+                    "position": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "deleted": {
+                      ".validate": "newData.isBoolean()"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                },
+                "links": {
+                  "$id": {
+                    ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email)) && root.child('workspaces').child($w).child('plans').child($p).child('period').exists() && newData.exists() && (root.child('workspaces').child($w).child('plans').child($p).child('tasks').child($t).child('archived').val() == false && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('workspaces').child($w).child('plans').child($p).child('tasks').child($t).child('status').val() != 'done') && data.child('deleted').val() != true)",
+                    ".validate": "newData.child('at').val() == now && newData.child('by').val() == auth.uid && newData.hasChildren([\"rev\",\"by\",\"at\",\"created\",\"author\",\"title\",\"url\",\"deleted\"]) && ((!data.exists() && newData.child('rev').val() == 1 && newData.child('created').val() == now && newData.child('author').val() == auth.uid) || (data.exists() && newData.child('created').val() == data.child('created').val() && newData.child('author').val() == data.child('author').val() && newData.child('rev').val() == data.child('rev').val()+1))",
+                    "rev": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "by": {
+                      ".validate": "newData.val() == auth.uid"
+                    },
+                    "at": {
+                      ".validate": "newData.val() == now"
+                    },
+                    "created": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "author": {
+                      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+                    },
+                    "title": {
+                      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+                    },
+                    "url": {
+                      ".validate": "newData.val() == '' || (newData.val().matches(/^https?:\\/\\/.+/) && newData.isString() && newData.val().length >= 0 && newData.val().length <= 3000)"
+                    },
+                    "deleted": {
+                      ".validate": "newData.isBoolean()"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                },
+                "comments": {
+                  "$id": {
+                    ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email)) && root.child('workspaces').child($w).child('plans').child($p).child('period').exists() && newData.exists() && (root.child('workspaces').child($w).child('plans').child($p).child('tasks').child($t).child('archived').val() == false && (!data.exists() || (data.child('author').val() == auth.uid && newData.child('reply').val() == data.child('reply').val() && newData.child('role').val() == data.child('role').val())))",
+                    ".validate": "newData.child('at').val() == now && newData.child('by').val() == auth.uid && newData.hasChildren([\"rev\",\"by\",\"at\",\"created\",\"author\",\"text\",\"role\",\"reply\"]) && ((!data.exists() && newData.child('rev').val() == 1 && newData.child('created').val() == now && newData.child('author').val() == auth.uid) || (data.exists() && newData.child('created').val() == data.child('created').val() && newData.child('author').val() == data.child('author').val() && newData.child('rev').val() == data.child('rev').val()+1))",
+                    "rev": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "by": {
+                      ".validate": "newData.val() == auth.uid"
+                    },
+                    "at": {
+                      ".validate": "newData.val() == now"
+                    },
+                    "created": {
+                      ".validate": "newData.isNumber()"
+                    },
+                    "author": {
+                      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+                    },
+                    "text": {
+                      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 6000"
+                    },
+                    "role": {
+                      ".validate": "(root.child('access').child($w).child('manager').val() == auth.token.email && newData.val() == 'manager') || (root.child('access').child($w).child('employee').val() == auth.token.email && newData.val() == 'employee')"
+                    },
+                    "reply": {
+                      ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 128"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                }
+              }
+            },
+            "final": {
+              "$id": {
+                ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email)) && root.child('workspaces').child($w).child('plans').child($p).child('period').exists() && newData.exists() && (root.child('access').child($w).child('manager').val() == auth.token.email && (!data.exists() || data.child('author').val() == auth.uid))",
+                ".validate": "newData.child('at').val() == now && newData.child('by').val() == auth.uid && newData.hasChildren([\"rev\",\"by\",\"at\",\"created\",\"author\",\"text\",\"role\",\"reply\"]) && ((!data.exists() && newData.child('rev').val() == 1 && newData.child('created').val() == now && newData.child('author').val() == auth.uid) || (data.exists() && newData.child('created').val() == data.child('created').val() && newData.child('author').val() == data.child('author').val() && newData.child('rev').val() == data.child('rev').val()+1))",
+                "rev": {
+                  ".validate": "newData.isNumber()"
+                },
+                "by": {
+                  ".validate": "newData.val() == auth.uid"
+                },
+                "at": {
+                  ".validate": "newData.val() == now"
+                },
+                "created": {
+                  ".validate": "newData.isNumber()"
+                },
+                "author": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+                },
+                "text": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 6000"
+                },
+                "role": {
+                  ".validate": "(root.child('access').child($w).child('manager').val() == auth.token.email && newData.val() == 'manager') || (root.child('access').child($w).child('employee').val() == auth.token.email && newData.val() == 'employee')"
+                },
+                "reply": {
+                  ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 128"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "activity": {
+              "$id": {
+                ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.token.email != null && (root.child('access').child($w).child('manager').val() == auth.token.email || root.child('access').child($w).child('employee').val() == auth.token.email)) && root.child('workspaces').child($w).child('plans').child($p).child('period').exists() && newData.exists() && (true)",
+                ".validate": "newData.child('at').val() == now && newData.child('by').val() == auth.uid && newData.hasChildren([\"rev\",\"by\",\"at\",\"created\",\"author\",\"role\",\"task\",\"message\"]) && ((!data.exists() && newData.child('rev').val() == 1 && newData.child('created').val() == now && newData.child('author').val() == auth.uid))",
+                "rev": {
+                  ".validate": "newData.isNumber()"
+                },
+                "by": {
+                  ".validate": "newData.val() == auth.uid"
+                },
+                "at": {
+                  ".validate": "newData.val() == now"
+                },
+                "created": {
+                  ".validate": "newData.isNumber()"
+                },
+                "author": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
+                },
+                "role": {
+                  ".validate": "(root.child('access').child($w).child('manager').val() == auth.token.email && newData.val() == 'manager') || (root.child('access').child($w).child('employee').val() == auth.token.email && newData.val() == 'employee')"
+                },
+                "task": {
+                  ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 128"
+                },
+                "message": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

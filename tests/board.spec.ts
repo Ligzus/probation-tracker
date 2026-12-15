@@ -1,0 +1,172 @@
+import { test, expect, type Page } from "@playwright/test";
+async function login(page: Page, id: string) {
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/");
+  const popup = page.waitForEvent("popup");
+  await page.getByText("Войти через Google").click();
+  const p = await popup;
+  await p.getByText("Add new account").click();
+  await p.locator("#email-input").fill(id + "@example.test");
+  await p.locator("#sign-in").click();
+  await expect(
+    page.getByText(id === "other" ? "Нет доступа к плану." : "Прогресс задач"),
+  ).toBeVisible();
+}
+function button(p: Page, name: string) {
+  return p.getByRole("button", { name, exact: true });
+}
+async function submit(p: Page) {
+  await button(p, "Сохранить").click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+}
+test("access, two sessions, workflow, edits, offline recovery and responsive layout", async ({
+  browser,
+}) => {
+  const a = await browser.newPage({ colorScheme: "light" }),
+    m = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    }),
+    o = await browser.newPage();
+  await login(o, "other");
+  await expect(o.locator(".card")).toHaveCount(0);
+  await login(a, "staff");
+  await login(m, "lead");
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    await a.setViewportSize({ width, height });
+    await a.evaluate(() => document.fonts.ready);
+    await expect(a.locator(".card")).toHaveCount(4);
+    await expect
+      .poll(() => a.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(width);
+    await a.screenshot({
+      path: "test-results/" + width + ".png",
+      fullPage: true,
+    });
+  }
+  await button(m, "Изменить даты").click();
+  await m.locator("[name=end]").fill("2027-02-10");
+  await submit(m);
+  await expect(a.locator(".range")).toContainText("10 февр");
+  await button(a, "Добавить задачу").click();
+  await a.locator("[name=title]").fill("Тестовый план");
+  await submit(a);
+  const card = (p: Page) =>
+    p.locator(".card").filter({ hasText: "Тестовый план" });
+  for (const p of [a, m]) await card(p).locator(".summary").click();
+  await button(a, "Изменить задачу").click();
+  await a
+    .locator("[name=description]")
+    .fill("**Идея** ![img](https://example.test/tracker)");
+  await submit(a);
+  await expect(card(m).locator(".rich strong")).toHaveText("Идея");
+  await expect(card(m).locator("img")).toHaveCount(0);
+  await button(a, "Добавить подзадачу").click();
+  await a.locator("[name=text]").fill("Первый шаг");
+  await submit(a);
+  await a.getByLabel("Первый шаг").check();
+  await expect(m.getByLabel("Первый шаг")).toBeChecked();
+  await expect(a.locator(".ring")).toHaveText("0%");
+  await button(a, "Добавить ссылку").click();
+  await a.locator("[name=title]").fill("Материал");
+  await a.locator("[name=url]").fill("https://example.org/");
+  await submit(a);
+  await expect(m.getByRole("link", { name: "Материал" })).toBeVisible();
+  await button(a, "Добавить комментарий").click();
+  await a.locator("[name=text]").fill("Вопрос");
+  await submit(a);
+  await expect(m.getByText("Вопрос", { exact: true })).toBeVisible();
+  await card(a).getByLabel("Статус задачи").selectOption("doing");
+  await button(a, "На проверку").click();
+  await button(m, "Оставить обратную связь").click();
+  await m.locator("[name=text]").fill("Проверьте выводы");
+  await submit(m);
+  await expect(a.getByText("Проверьте выводы", { exact: true })).toBeVisible();
+  await button(m, "На доработку").click();
+  await expect(card(a).locator(".badge")).toHaveText("Требуются доработки");
+  for (const p of [m, a]) await button(p, "Изменить задачу").click();
+  await a.locator("[name=result]").fill("Итог");
+  await submit(a);
+  await m.locator("[name=result]").fill("Параллельная правка");
+  await button(m, "Сохранить").click();
+  await expect(m.getByRole("alert")).toBeVisible();
+  await expect(m.locator("[name=result]")).toHaveValue("Параллельная правка");
+  await button(m, "Отмена").click();
+  await expect(card(m).getByText("Итог", { exact: true })).toBeVisible();
+  await a.context().setOffline(true);
+  await expect(a.locator(".offline")).toBeAttached({ timeout: 18000 });
+  await a.getByLabel("Первый шаг").uncheck();
+  await expect(a.locator(".connection")).toContainText("Не сохранено");
+  await a.context().setOffline(false);
+  await expect(m.getByLabel("Первый шаг")).not.toBeChecked({ timeout: 20000 });
+  await a.getByLabel("Первый шаг").check();
+  await button(a, "На проверку").click();
+  await expect(card(m).locator(".badge")).toHaveText("На проверке");
+  await m.getByLabel("Подтвердить выполнение").check();
+  await expect(a.locator(".ring")).toHaveText("20%");
+  await m.screenshot({
+    path: "test-results/mobile-details.png",
+    fullPage: true,
+  });
+  await a.reload();
+  await expect(a.locator(".ring")).toHaveText("20%");
+  await m.getByRole("button", { name: "Итоги", exact: true }).click();
+  await button(m, "Добавить итоги").click();
+  await m.locator("[name=text]").fill("Отзыв");
+  await submit(m);
+  await button(a, "Итоги").click();
+  await expect(
+    a.locator(".screen").getByText("Отзыв", { exact: true }),
+  ).toBeVisible();
+  await a.locator(".avatar").click();
+  await button(a, "Выйти").click();
+  await expect(a.getByText("Войти через Google")).toBeVisible();
+  await expect(
+    a.locator(".screen").getByText("Отзыв", { exact: true }),
+  ).toHaveCount(0);
+});
+test("deep link, edits, search, archive, theme, exports", async ({
+  browser,
+}) => {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await login(p, "lead");
+  await p.goto("/#task-task1");
+  const card = p.locator("#task-task1");
+  await expect(card.locator(".details")).toBeVisible();
+  await card.getByLabel("Ниже", { exact: true }).first().click();
+  await expect(card.locator(".item").first()).toContainText(
+    "Пройти вводный курс",
+  );
+  await card.getByLabel("Изменить подзадачу").first().click();
+  await p.locator("[name=text]").fill("Поисковый маркер");
+  await submit(p);
+  await p.getByLabel("Поиск задач").fill("маркер");
+  await expect(p.locator(".card")).toHaveCount(1);
+  await p.getByLabel("Поиск задач").fill("");
+  await card.getByLabel("Удалить подзадачу").first().click();
+  await expect(card.locator(".item")).toHaveCount(4);
+  await card.getByLabel("Архивировать").click();
+  await expect(card).toHaveCount(0);
+  await p.getByLabel("Фильтр").selectOption("archive");
+  await card.getByLabel("Восстановить").click();
+  await p.getByLabel("Фильтр").selectOption("");
+  await expect(card).toBeVisible();
+  await p.getByTitle("Тема").click();
+  await button(p, "Тёмная").click();
+  await expect(p.locator("html")).toHaveAttribute("data-theme", "dark");
+  await p.screenshot({ path: "test-results/dark.png", animations: "disabled" });
+  await p.getByText("Экспорт", { exact: true }).click();
+  const file = p.waitForEvent("download");
+  await button(p, "План в Markdown").click();
+  expect((await file).suggestedFilename()).toEqual("plan.md");
+  await p.emulateMedia({ media: "print" });
+  await expect(p.locator(".printing")).toBeVisible();
+  await expect(p.locator(".screen")).toBeHidden();
+  expect((await p.pdf({ format: "A4" })).length).toBeGreaterThan(3000);
+});
