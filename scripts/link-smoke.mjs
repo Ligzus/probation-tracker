@@ -66,8 +66,12 @@ try {
   ]);
   for (const page of [m, s])
     await expect(page.locator(".card")).toHaveCount(4, { timeout: 12000 });
-  await expect(m.getByLabel("Изменить имена")).toHaveCount(1);
-  await expect(s.getByLabel("Изменить имена")).toHaveCount(0);
+  await m.getByTitle("Действия с планом").click();
+  await expect(
+    m.getByRole("button", { name: "Изменить участников" }),
+  ).toBeVisible();
+  await m.getByTitle("Действия с планом").click();
+  await expect(s.getByText("Изменить участников")).toHaveCount(0);
   await m.locator(".summary").first().click();
   await m.getByLabel("Скопировать ссылку на задачу").click();
   const shared = await m.evaluate(() => navigator.clipboard.readText());
@@ -80,7 +84,7 @@ try {
   await expect(m.locator(".fraction").first()).toContainText("1 / 5");
   await m.goto(shared);
   await expect(m.locator("#task-task1 .details")).toBeVisible();
-  await expect(m.getByLabel("Изменить имена")).toHaveCount(0);
+  await expect(m.getByText("Изменить участников")).toHaveCount(0);
   console.log("Link sessions, task sharing and synchronization passed");
 } finally {
   await browser.close();

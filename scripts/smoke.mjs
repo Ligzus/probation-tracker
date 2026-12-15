@@ -32,7 +32,7 @@ try {
     await expect(p.getByText("Войти через Google")).toHaveCount(0);
     await expect(p.locator("html")).toHaveCSS("color-scheme", "light");
   }
-  await expect(b.getByLabel("Изменить имена")).toHaveCount(0);
+  await expect(b.getByText("Изменить участников")).toHaveCount(0);
   await expect(b.getByLabel("Изменить даты")).toHaveCount(0);
   await expect(a.locator("header")).not.toContainText("Только в этом браузере");
   await expect(b.getByText("Сохранить копию данных")).toHaveCount(0);
@@ -43,7 +43,8 @@ try {
   const backup = JSON.parse(readFileSync(await download.path(), "utf8"));
   await expect(Object.keys(backup.plans.main.tasks)).toHaveLength(4);
   await expect(Object.keys(backup).sort()).toEqual(["plans", "users"]);
-  await a.getByLabel("Изменить имена").click();
+  await a.getByTitle("Действия с планом").click();
+  await a.getByRole("button", { name: "Изменить участников" }).click();
   await a.locator("[name=employee]").fill("Профиль для проверки");
   await a.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(b.locator(".people")).toContainText("Профиль для проверки");

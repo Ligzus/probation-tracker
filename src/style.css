@@ -32,7 +32,6 @@ svg {
   flex-shrink: 0;
 }
 .row,
-.people span,
 .sub span,
 .meta span,
 .badge,
@@ -459,29 +458,36 @@ h1 {
 h2 {
   font-weight: 620;
 }
+.intro {
+  align-items: flex-start;
+  margin-bottom: 28px;
+}
 .people {
-  gap: 6px 25px;
-  flex-wrap: wrap;
-  color: var(--muted);
-  margin: 12px 0 28px;
-  font-size: 14px;
+  min-width: 0;
   overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.people h1 {
+  font-weight: 490;
+  margin-bottom: 12px;
+}
+.people strong {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: 710;
 }
 .people span {
-  display: inline;
+  color: var(--muted);
 }
-.people .position {
-  flex-basis: 100%;
+.people p + p {
+  margin-top: 3px;
 }
-.people b {
-  font-weight: 520;
-  color: var(--ink);
-  margin-left: 5px;
+.intro .menu {
+  flex-shrink: 0;
+  margin-top: 3px;
 }
-.people .icon {
-  margin-left: -18px;
-}
-.intro svg {
+.intro summary svg {
   width: 22px;
   height: 22px;
 }
@@ -723,8 +729,7 @@ footer {
     gap: 10px;
   }
   .people {
-    font-size: 13px;
-    gap: 7px 20px;
+    font-size: 14px;
   }
   .task-discussion {
     grid-template-columns: 1fr;
@@ -782,17 +787,19 @@ footer {
     font-size: 24px;
     letter-spacing: -0.85px;
   }
-  .people {
-    position: relative;
-    display: grid;
-    gap: 5px;
-    padding-right: 27px;
-    margin: 13px 0 21px;
+  .intro {
+    margin-bottom: 21px;
   }
-  .people .icon {
-    position: absolute;
-    right: 0;
-    top: 0;
+  .intro .menu {
+    margin-top: 0;
+  }
+  .people strong {
+    display: block;
+  }
+  .people h1 {
+    font-size: clamp(17px, 5.35vw, 24px);
+    letter-spacing: -0.035em;
+    margin-bottom: 10px;
   }
   .overview {
     grid-template-columns: 1fr;
@@ -874,9 +881,6 @@ footer {
   header .wrap,
   nav {
     gap: 12px;
-  }
-  .intro h1 {
-    font-size: 21px;
   }
 }
 @media print {

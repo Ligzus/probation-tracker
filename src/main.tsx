@@ -6,6 +6,7 @@ import {
   Plus,
   Search,
   Pencil,
+  UsersRound,
   LogOut,
   Copy,
   Printer,
@@ -297,6 +298,32 @@ export function Board({
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
   );
+  function editParticipants() {
+    if (!isLead) return;
+    edit({
+      title: "Участники плана",
+      fields: [
+        ["employee", "Сотрудник", users.employee, "text", true, 100],
+        ["manager", "Руководитель", users.manager, "text", true, 100],
+        [
+          "position",
+          "Должность сотрудника",
+          plan.names?.position ?? "",
+          "text",
+          false,
+          100,
+        ],
+      ],
+      save: (v) =>
+        save(
+          [["names", plan.names, v]],
+          "",
+          v.employee === users.employee && v.manager === users.manager
+            ? "Изменена должность сотрудника"
+            : "Изменены данные участников",
+        ),
+    });
+  }
   const allOpen = visible.every(([k]) => open.includes(k));
   const last = Math.max(p.at, ...entries(plan.activity).map(([, a]) => a.at));
   return (
@@ -374,7 +401,17 @@ export function Board({
         {tab === 0 ? (
           <>
             <div className="intro row between">
-              <h1>Испытательный срок</h1>
+              <div className="people">
+                <h1>
+                  План на испытательный срок <strong>{users.employee}</strong>
+                </h1>
+                <p className="position">
+                  <span>Должность:</span> {plan.names?.position || "Не указана"}
+                </p>
+                <p>
+                  <span>Руководитель:</span> {users.manager}
+                </p>
+              </div>
               <Menu
                 label={
                   <span
@@ -385,6 +422,12 @@ export function Board({
                   </span>
                 }
               >
+                {isLead && (
+                  <button onClick={editParticipants}>
+                    <UsersRound />
+                    Изменить участников
+                  </button>
+                )}
                 <button onClick={() => copy(report(plan, users, true))}>
                   <Copy />
                   Краткий отчёт
@@ -401,65 +444,6 @@ export function Board({
                   {allOpen ? "Свернуть все" : "Развернуть все"}
                 </button>
               </Menu>
-            </div>
-            <div className="people row">
-              <span>
-                Сотрудник <b>{users.employee}</b>
-              </span>
-              <span>
-                Руководитель <b>{users.manager}</b>
-              </span>
-              {isLead && (
-                <Icon
-                  label="Изменить имена"
-                  act={() =>
-                    edit({
-                      title: "Участники плана",
-                      fields: [
-                        [
-                          "employee",
-                          "Сотрудник",
-                          users.employee,
-                          "text",
-                          true,
-                          100,
-                        ],
-                        [
-                          "manager",
-                          "Руководитель",
-                          users.manager,
-                          "text",
-                          true,
-                          100,
-                        ],
-                        [
-                          "position",
-                          "Должность сотрудника",
-                          plan.names?.position ?? "",
-                          "text",
-                          false,
-                          100,
-                        ],
-                      ],
-                      save: (v) =>
-                        save(
-                          [["names", plan.names, v]],
-                          "",
-                          v.employee === users.employee &&
-                            v.manager === users.manager
-                            ? "Изменена должность сотрудника"
-                            : "Изменены данные участников",
-                        ),
-                    })
-                  }
-                >
-                  <Pencil />
-                </Icon>
-              )}
-              <span className="position">
-                Должность сотрудника{" "}
-                <b>{plan.names?.position || "Не указана"}</b>
-              </span>
             </div>
             <div className="overview">
               <section>
@@ -626,13 +610,11 @@ export function Board({
         )}
       </main>
       <div className="printing">
-        <h1>Испытательный срок</h1>
-        <p>
-          {users.employee} · Руководитель — {users.manager}
-        </p>
-        {plan.names?.position && (
-          <p>Должность сотрудника — {plan.names.position}</p>
-        )}
+        <h1>
+          План на испытательный срок <strong>{users.employee}</strong>
+        </h1>
+        <p>Должность: {plan.names?.position || "Не указана"}</p>
+        <p>Руководитель: {users.manager}</p>
         <p>
           {date(p.start)} — {date(p.end)} · Принято {s.approved} из {s.total} (
           {s.progress}%) · Подзадачи {s.completed} из {s.sub}

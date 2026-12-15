@@ -82,19 +82,36 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
     await expect
       .poll(() => a.evaluate(() => document.documentElement.scrollWidth))
       .toBe(width);
+    expect(
+      await a
+        .locator(".people h1")
+        .evaluate(
+          (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+        ),
+    ).toBeLessThan(2.1);
     await a.screenshot({
       path: "test-results/" + width + ".png",
       fullPage: true,
     });
   }
-  await expect(button(a, "Изменить имена")).toHaveCount(0);
-  await button(m, "Изменить имена").click();
+  await a.getByTitle("Действия с планом").click();
+  await expect(button(a, "Изменить участников")).toHaveCount(0);
+  await a.getByTitle("Действия с планом").click();
+  await expect(m.locator(".people button")).toHaveCount(0);
+  await m.getByTitle("Действия с планом").click();
+  await button(m, "Изменить участников").click();
   await m.locator("[name=employee]").fill("Тестовый сотрудник");
   await m.locator("[name=manager]").fill("Тестовый руководитель");
   await m.getByLabel("Должность сотрудника").fill("Тестовая должность");
   await submit(m);
-  await expect(a.locator(".people")).toContainText("Тестовый сотрудник");
-  await expect(a.locator(".people")).toContainText("Тестовый руководитель");
+  await expect(a.locator(".people h1")).toHaveText(
+    "План на испытательный срок Тестовый сотрудник",
+  );
+  await expect(a.locator(".people h1 strong")).toHaveText("Тестовый сотрудник");
+  await expect(a.locator(".people p")).toHaveText([
+    "Должность: Тестовая должность",
+    "Руководитель: Тестовый руководитель",
+  ]);
   await expect(a.locator(".people .position")).toContainText(
     "Тестовая должность",
   );
