@@ -6,7 +6,7 @@ export type Workspace = { users: Users; plans: { main: Plan } };
 const storageKey = "probation-tracker:workspace:1";
 const lock = "probation-tracker:save:1";
 export const key = (): string => crypto.randomUUID();
-export const localUid = "local";
+export const localUid = (role: Role) => "browser-" + role;
 export function current(): Workspace {
   const raw = localStorage.getItem(storageKey);
   if (raw) return JSON.parse(raw);
@@ -52,10 +52,10 @@ export async function saveBrowser(
       const old = parent[id] as Meta | undefined;
       if (old?.rev !== base?.rev) throw Error("Конфликт версий");
       parent[id] = {
-        ...(old ?? { created: at, author: localUid }),
+        ...(old ?? { created: at, author: localUid(role) }),
         ...fields,
         rev: (base?.rev ?? 0) + 1,
-        by: localUid,
+        by: localUid(role),
         at,
       };
     }

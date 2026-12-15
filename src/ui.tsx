@@ -1,3 +1,4 @@
+import { taskLink } from "./links";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -57,7 +58,7 @@ export const Context = createContext<{
   uid: string;
   role: Role;
   isLead: boolean;
-  solo: boolean;
+  browserOnly: boolean;
   edit: (e: Editor) => void;
   copy: (v: string) => void;
   save: (changes: Change[], task: string, message: string) => Promise<boolean>;
@@ -271,8 +272,8 @@ export function editTask(
   });
 }
 export function Notes({ id = "", role }: { id?: string; role: Role }) {
-  const { plan, users, uid, role: viewer, edit, save, solo } = useBoard();
-  const me = solo ? role : viewer;
+  const { plan, users, uid, role: me, edit, save } = useBoard();
+
   const notes = id ? plan.details?.[id]?.comments : plan.final;
   function open(k = key(), n?: Note, reply = "") {
     edit({
@@ -643,7 +644,9 @@ export function Card({
             )}
             <Icon
               label="Скопировать ссылку на задачу"
-              act={() => copy(location.href.split("#")[0] + "#task-" + id)}
+              act={() =>
+                void taskLink(id, board.role, board.browserOnly).then(copy)
+              }
             >
               <Link2 />
             </Icon>
@@ -667,7 +670,7 @@ export function Card({
                 <Archive />
               </Icon>
             )}
-            {(!isLead || board.solo) &&
+            {!isLead &&
               writable &&
               t.status !== "review" &&
               t.status !== "done" && (

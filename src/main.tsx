@@ -48,6 +48,7 @@ import {
   type Plan,
   type Role,
 } from "./model";
+import { fragment, linkRole } from "./links";
 import mark from "../mark.svg";
 
 import "@fontsource-variable/inter";
@@ -55,14 +56,47 @@ import "./style.css";
 export function Brand() {
   return <img className="mark" src={mark} alt="" />;
 }
-function LocalBoard() {
+function BrowserPlan() {
+  const [link, setLink] = useState(fragment);
+  const [access, setAccess] = useState<{ token: string; role: Role | null }>();
+  useEffect(() => {
+    const changed = () => setLink(fragment());
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    void linkRole(link.token).then((role) => {
+      if (live) setAccess({ token: link.token, role });
+    });
+    return () => {
+      live = false;
+    };
+  }, [link.token]);
+  if (!access || access.token !== link.token) return null;
+  if (!access.role)
+    return (
+      <main className="gate">
+        <div className="surface">
+          <Brand />
+          <h1>Испытательный срок</h1>
+          <p>
+            Откройте личную ссылку на план. Она определяет, какие действия вам
+            доступны.
+          </p>
+        </div>
+      </main>
+    );
+  return <LocalBoard key={access.role} role={access.role} />;
+}
+function LocalBoard({ role }: { role: Role }) {
   const [ws, set] = useState(current);
   useEffect(() => subscribe(set), []);
   const plan = ws.plans.main;
   return (
     <Board
-      uid={localUid}
-      role="manager"
+      uid={localUid(role)}
+      role={role}
       users={plan.names ?? ws.users}
       plan={plan}
       online
@@ -84,7 +118,7 @@ function App() {
       </Suspense>
     );
   }
-  return <LocalBoard />;
+  return <BrowserPlan />;
 }
 function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
   const box = useRef<HTMLDetailsElement>(null);
@@ -173,7 +207,8 @@ export function Board({
   }
   useEffect(() => {
     function jump() {
-      if (location.hash.startsWith("#task-")) go(location.hash.slice(6));
+      const part = exit ? location.hash.slice(1) : fragment().task;
+      if (part?.startsWith("task-")) go(part.slice(5));
     }
     jump();
     window.addEventListener("hashchange", jump);
@@ -204,8 +239,18 @@ export function Board({
       () => toast("Нет доступа к буферу обмена"),
     );
   }
-  const solo = uid === localUid;
-  const board = { solo, uid, role, isLead, users, plan, edit, copy, save };
+  const browserOnly = !exit;
+  const board = {
+    browserOnly,
+    uid,
+    role,
+    isLead,
+    users,
+    plan,
+    edit,
+    copy,
+    save,
+  };
   const all = entries(plan.tasks),
     s = summary(plan),
     p = plan.period,
@@ -262,7 +307,7 @@ export function Board({
             <span
               className={"connection " + (!online ? "offline" : "")}
               title={
-                solo
+                browserOnly
                   ? "Локальный план"
                   : online
                     ? "Синхронизировано"
@@ -275,12 +320,12 @@ export function Board({
                   ? "Нет связи"
                   : null}
             </span>
-            {solo ? (
+            {browserOnly ? (
               <span
                 className="local-note"
                 title="Данные хранятся только в этом браузере"
               >
-                Только в этом браузере
+                {roles[role]} · Только в этом браузере
               </span>
             ) : (
               <Menu

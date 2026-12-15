@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { chromium, expect } from "@playwright/test";
 import { preview } from "vite";
 const target = process.argv[2];
@@ -11,18 +13,27 @@ const browser = await chromium.launch({
 });
 try {
   const url = target ?? "http://127.0.0.1:4173/";
+  const manager = readFileSync(".private/manager.key", "utf8").trim();
+  const employee = createHash("sha256")
+    .update("employee/" + manager)
+    .digest("hex");
   const context = await browser.newContext({
     colorScheme: "dark",
     viewport: { width: 390, height: 844 },
   });
   const a = await context.newPage(),
     b = await context.newPage();
+  await a.goto(url + "#invalid");
+  await expect(a.locator(".gate")).toBeVisible();
+  await expect(a.locator(".card")).toHaveCount(0);
   for (const p of [a, b]) {
-    await p.goto(url);
+    await p.goto(url + "#" + (p === a ? manager : employee));
     await expect(p.locator(".card")).toHaveCount(4);
     await expect(p.getByText("Войти через Google")).toHaveCount(0);
     await expect(p.locator("html")).toHaveCSS("color-scheme", "light");
   }
+  await expect(b.getByLabel("Изменить имена")).toHaveCount(0);
+  await expect(b.getByLabel("Изменить даты")).toHaveCount(0);
   await a.getByLabel("Изменить имена").click();
   await a.locator("[name=employee]").fill("Профиль для проверки");
   await a.getByRole("button", { name: "Сохранить", exact: true }).click();
@@ -35,7 +46,12 @@ try {
   await b.reload();
   await expect(b.locator(".fraction").first()).toContainText("1 / 5");
   const clean = await browser.newPage();
-  await clean.goto(url);
+  await clean.goto(url + "#" + employee + "/task-task1");
+  await expect(clean.locator("#task-task1 .details")).toBeVisible();
+  await expect(clean.getByLabel("Подтверждение руководителя")).toBeDisabled();
+  await expect(
+    clean.getByRole("button", { name: "Добавить комментарий" }),
+  ).toBeVisible();
   await expect(clean.locator(".fraction").first()).toContainText("0 / 5");
   await expect(clean.locator(".people")).not.toContainText(
     "Профиль для проверки",
