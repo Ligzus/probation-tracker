@@ -1,5 +1,12 @@
 import { taskLink } from "./links";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { Warn } from "./Warning";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   X,
@@ -59,17 +66,27 @@ export const Context = createContext<{
   isLead: boolean;
   browserOnly: boolean;
   edit: (e: Editor) => void;
+  warn: Warn;
   copy: (v: string) => void;
   save: (changes: Change[], task: string, message: string) => Promise<boolean>;
 }>(null!);
 export const useBoard = () => useContext(Context);
 export function Form({ editor, close }: { editor: Editor; close: () => void }) {
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const { warn } = useBoard();
+  const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   function cancel() {
-    if (!busy && (!dirty || confirm("Закрыть без сохранения изменений?")))
-      close();
+    if (busy || !form.current) return;
+    const data = new FormData(form.current);
+    const dirty = editor.fields.some(
+      ([name, , value]) => data.get(name) !== value,
+    );
+    if (!dirty) return close();
+    warn({
+      title: "Закрыть без сохранения?",
+      message: "Изменения в этой форме будут потеряны.",
+      action: { label: "Не сохранять", destructive: true, run: close },
+    });
   }
   return (
     <Dialog.Root open onOpenChange={cancel}>
@@ -83,33 +100,51 @@ export function Form({ editor, close }: { editor: Editor; close: () => void }) {
             </Icon>
           </div>
           <form
-            onChange={() => setDirty(true)}
+            ref={form}
+            noValidate
             onSubmit={async (e) => {
               e.preventDefault();
+              if (busy) return;
+              const fields = e.currentTarget.elements;
+              function invalid(name: string, message: string) {
+                const field = fields.namedItem(name);
+                warn({
+                  title: "Проверьте данные",
+                  message,
+                  returnFocus: field instanceof HTMLElement ? field : null,
+                });
+              }
               const values = Object.fromEntries(
                 Array.from(new FormData(e.currentTarget), ([k, v]) => [
                   k,
                   String(v).trim(),
                 ]),
               );
-              if (
-                editor.fields.some(
-                  ([k, , , , required]) => required && !values[k],
+              for (const [name, label, , , required] of editor.fields) {
+                if (required && !values[name])
+                  return invalid(
+                    name,
+                    label
+                      ? "Заполните поле «" + label + "»."
+                      : "Введите текст.",
+                  );
+                const field = fields.namedItem(name);
+                if (
+                  field instanceof HTMLInputElement &&
+                  field.validity.badInput
                 )
-              )
-                return setError("Заполните обязательные поля.");
+                  return invalid(name, "Проверьте поле «" + label + "».");
+              }
               if (values.url && !safeUrl(values.url))
-                return setError("Укажите ссылку с https:// или http://.");
+                return invalid("url", "Укажите ссылку с https:// или http://.");
               if (values.start && values.end <= values.start)
-                return setError("Окончание должно быть позже начала.");
+                return invalid(
+                  "end",
+                  "Дата окончания должна быть позже даты начала.",
+                );
               setBusy(true);
               if (await editor.save(values)) close();
-              else {
-                setError(
-                  "Не удалось сохранить. Возможно, запись изменилась или доступ ограничен. Скопируйте свой текст и откройте форму заново.",
-                );
-                setBusy(false);
-              }
+              else setBusy(false);
             }}
           >
             {editor.fields.map(
@@ -149,7 +184,6 @@ export function Form({ editor, close }: { editor: Editor; close: () => void }) {
                 </label>
               ),
             )}
-            {error && <p role="alert">{error}</p>}
             <div className="row justify-end">
               <button type="button" disabled={busy} onClick={cancel}>
                 Отмена
@@ -391,7 +425,7 @@ export function Events({ id, go }: { id?: string; go?: (id: string) => void }) {
   );
 }
 function Items({ id, writable }: { id: string; writable: boolean }) {
-  const { plan, edit, save, copy } = useBoard(),
+  const { plan, edit, save, copy, warn } = useBoard(),
     d = plan.details?.[id],
     items = checks(d);
   const base = "details/" + id + "/";
@@ -453,12 +487,20 @@ function Items({ id, writable }: { id: string; writable: boolean }) {
     void save(updates, id, "Изменён порядок подзадач");
   }
   function remove(path: string, v: Check | LinkItem, name: string) {
-    if (confirm("Удалить «" + name + "»?"))
-      void save(
-        [[base + path, v, { deleted: true }]],
-        id,
-        "Удалено «" + name + "»",
-      );
+    warn({
+      title: "text" in v ? "Удалить подзадачу?" : "Удалить ссылку?",
+      message: "«" + name + "»",
+      action: {
+        label: "Удалить",
+        destructive: true,
+        run: () =>
+          void save(
+            [[base + path, v, { deleted: true }]],
+            id,
+            "Удалено «" + name + "»",
+          ),
+      },
+    });
   }
   return (
     <>
@@ -580,7 +622,7 @@ export function Card({
   toggle: () => void;
 }) {
   const board = useBoard(),
-    { plan, isLead, copy, save } = board;
+    { plan, isLead, copy, save, warn } = board;
   const d = plan.details?.[id],
     items = checks(d),
     n = items.filter(([, c]) => c.done).length;
@@ -593,12 +635,46 @@ export function Card({
     return save([["tasks/" + id, t, fields]], id, msg + " · " + t.title);
   }
   function change(status: Status) {
-    if (
-      (t.status === "done" || status === "done" || status === "changes") &&
-      !confirm("Установить статус «" + statuses[status] + "»?")
-    )
-      return;
-    void update({ status }, "Статус — " + statuses[status]);
+    const run = () => void update({ status }, "Статус — " + statuses[status]);
+    if (t.status !== "done" && status !== "done" && status !== "changes")
+      return run();
+    const [title, label] =
+      status === "done"
+        ? ["Принять задачу?", "Принять"]
+        : status === "changes"
+          ? ["Вернуть задачу на доработку?", "Вернуть"]
+          : ["Отменить приёмку задачи?", "Изменить статус"];
+    warn({
+      title,
+      message:
+        "«" +
+        t.title +
+        "»" +
+        (t.status === "done"
+          ? " получит статус «" + statuses[status] + "»."
+          : ""),
+      action: { label, run },
+    });
+  }
+  function toggleArchive() {
+    warn({
+      title: t.archived ? "Восстановить задачу?" : "Перенести задачу в архив?",
+      message:
+        "«" +
+        t.title +
+        "» " +
+        (t.archived
+          ? "снова будет учитываться в прогрессе плана."
+          : "перестанет учитываться в прогрессе плана."),
+      action: {
+        label: t.archived ? "Восстановить" : "В архив",
+        run: () =>
+          void update(
+            { archived: !t.archived },
+            t.archived ? "Восстановлена задача" : "Задача в архиве",
+          ),
+      },
+    });
   }
   return (
     <article
@@ -655,19 +731,7 @@ export function Card({
             {isLead && (
               <Icon
                 label={t.archived ? "Восстановить" : "Архивировать"}
-                act={() => {
-                  if (
-                    confirm(
-                      t.archived
-                        ? "Восстановить задачу?"
-                        : "Перенести задачу в архив?",
-                    )
-                  )
-                    void update(
-                      { archived: !t.archived },
-                      t.archived ? "Восстановлена задача" : "Задача в архиве",
-                    );
-                }}
+                act={toggleArchive}
               >
                 <Archive />
               </Icon>

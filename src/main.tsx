@@ -49,6 +49,7 @@ import {
   type Role,
 } from "./model";
 import { cloudLinks, fragment, linkRole } from "./links";
+import { useWarnings } from "./Warning";
 import mark from "../mark.svg";
 
 import "@fontsource-variable/inter";
@@ -219,20 +220,20 @@ export function Board({
     [today, setToday] = useState(new Date());
   const timer = useRef(0),
     isLead = role === "manager";
+  const { warn, dialog } = useWarnings();
   useEffect(() => {
     const t = setInterval(() => setToday(new Date()), 60000);
     return () => clearInterval(t);
   }, []);
+  const waitingForNetwork = !online && pending > 0;
   useEffect(() => {
-    function warn(e: BeforeUnloadEvent) {
-      if (pending || editor) {
-        e.preventDefault();
-        e.returnValue = true;
-      }
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [pending, editor]);
+    if (waitingForNetwork)
+      return warn({
+        title: "Изменения ещё не сохранены",
+        message:
+          "Нет связи. Оставьте вкладку открытой до завершения синхронизации.",
+      });
+  }, [waitingForNetwork, warn]);
   function go(id: string) {
     setTab(0);
     setFilter(plan.tasks?.[id]?.archived ? "archive" : "");
@@ -263,19 +264,27 @@ export function Board({
       await write(uid, role, changes, id, message);
       return true;
     } catch {
-      toast(
-        "Изменения не сохранены. Проверьте права и актуальную версию записи.",
-      );
+      warn({
+        title: "Не удалось сохранить изменения",
+        message:
+          "Возможно, запись уже изменили или у вас нет доступа. Проверьте актуальную версию и права на редактирование.",
+      });
       return false;
     } finally {
       setPending((n) => n - 1);
     }
   }
-  function copy(v: string) {
-    void navigator.clipboard.writeText(v).then(
-      () => toast("Скопировано"),
-      () => toast("Нет доступа к буферу обмена"),
-    );
+  async function copy(v: string) {
+    try {
+      await navigator.clipboard.writeText(v);
+      toast("Скопировано");
+    } catch {
+      warn({
+        title: "Не удалось скопировать",
+        message:
+          "Разрешите доступ к буферу обмена в браузере и повторите попытку.",
+      });
+    }
   }
   const browserOnly = !exit;
   const board = {
@@ -286,6 +295,7 @@ export function Board({
     users,
     plan,
     edit,
+    warn,
     copy,
     save,
   };
@@ -660,6 +670,7 @@ export function Board({
         ))}
       </div>
       {editor && <Form editor={editor} close={() => edit(undefined)} />}
+      {dialog}
       {notice && (
         <div className="toast" role="status">
           {notice}

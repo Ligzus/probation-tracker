@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 async function login(page: Page, id: string) {
-  page.on("dialog", (d) => d.accept());
+  page.on("dialog", async (d) => {
+    await d.dismiss();
+    throw new Error("Unexpected browser dialog: " + d.type());
+  });
   await page.goto("/");
   await expect(page.getByText("Войти через Google")).toBeVisible();
   await page.evaluate(async (id) => {
@@ -20,6 +23,12 @@ function button(p: Page, name: string) {
 async function submit(p: Page) {
   await button(p, "Сохранить").click();
   await expect(p.getByRole("dialog")).toHaveCount(0);
+}
+async function respond(p: Page, title: string, action: string) {
+  const modal = p.getByRole("alertdialog", { name: title, exact: true });
+  await expect(modal).toBeVisible();
+  await modal.getByRole("button", { name: action, exact: true }).click();
+  await expect(modal).toHaveCount(0);
 }
 test("access, two sessions, workflow, edits, offline recovery and responsive layout", async ({
   browser,
@@ -169,6 +178,7 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await submit(m);
   await expect(a.getByText("Проверьте выводы", { exact: true })).toBeVisible();
   await button(m, "На доработку").click();
+  await respond(m, "Вернуть задачу на доработку?", "Вернуть");
   await expect(card(a).locator(".badge")).toHaveText("Требуются доработки");
   for (const p of [m, a]) {
     await button(p, "Изменить задачу").click();
@@ -178,23 +188,34 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await submit(a);
   await m.locator("[name=description]").fill("Параллельная правка");
   await button(m, "Сохранить").click();
-  await expect(m.getByRole("alert")).toBeVisible();
+  await respond(m, "Не удалось сохранить изменения", "Понятно");
   await expect(m.locator("[name=description]")).toHaveValue(
     "Параллельная правка",
   );
   await button(m, "Отмена").click();
+  await respond(m, "Закрыть без сохранения?", "Не сохранять");
   await expect(card(m).getByText("Итог", { exact: true })).toBeVisible();
   await a.context().setOffline(true);
   await expect(a.locator(".offline")).toBeAttached({ timeout: 18000 });
   await a.getByLabel("Первый шаг").uncheck();
   await expect(a.locator(".connection")).toContainText("Не сохранено");
+  await respond(a, "Изменения ещё не сохранены", "Понятно");
   await a.context().setOffline(false);
   await expect(m.getByLabel("Первый шаг")).not.toBeChecked({ timeout: 20000 });
   await a.getByLabel("Первый шаг").check();
   await button(a, "На проверку").click();
   await expect(card(m).locator(".badge")).toHaveText("На проверке");
-  await m.getByLabel("Подтвердить выполнение").check();
+  await m.getByLabel("Подтвердить выполнение").click();
+  await expect(m.getByRole("alertdialog")).toBeVisible();
+  await m.screenshot({ path: "test-results/approval.png" });
+  await respond(m, "Принять задачу?", "Отмена");
+  await expect(m.getByLabel("Подтвердить выполнение")).not.toBeChecked();
+  await m.getByLabel("Подтвердить выполнение").click();
+  await respond(m, "Принять задачу?", "Принять");
   await expect(a.locator(".official")).toHaveText("20%");
+  await card(m).getByLabel("Статус задачи").selectOption("doing");
+  await respond(m, "Отменить приёмку задачи?", "Отмена");
+  await expect(card(m).getByLabel("Статус задачи")).toHaveValue("done");
   for (const page of [a, m]) {
     await expect(
       card(page).getByRole("checkbox", { name: "Принято" }),
@@ -251,11 +272,22 @@ test("deep link, edits, search, archive, light theme, exports", async ({
   await expect(p.locator(".card")).toHaveCount(1);
   await p.getByLabel("Поиск задач").fill("");
   await card.getByLabel("Удалить подзадачу").first().click();
+  await expect(p.getByRole("alertdialog")).toContainText("Поисковый маркер");
+  await expect(button(p, "Отмена")).toBeFocused();
+  await p.screenshot({ path: "test-results/delete.png" });
+  await p.keyboard.press("Escape");
+  await expect(p.getByRole("alertdialog")).toHaveCount(0);
+  await expect(card.locator(".item")).toHaveCount(5);
+  await expect(card.getByLabel("Удалить подзадачу").first()).toBeFocused();
+  await card.getByLabel("Удалить подзадачу").first().click();
+  await respond(p, "Удалить подзадачу?", "Удалить");
   await expect(card.locator(".item")).toHaveCount(4);
   await card.getByLabel("Архивировать").click();
+  await respond(p, "Перенести задачу в архив?", "В архив");
   await expect(card).toHaveCount(0);
   await p.getByLabel("Фильтр", { exact: true }).selectOption("archive");
   await card.getByLabel("Восстановить").click();
+  await respond(p, "Восстановить задачу?", "Восстановить");
   await p.getByLabel("Фильтр", { exact: true }).selectOption("");
   await expect(card).toBeVisible();
   await p.emulateMedia({ colorScheme: "dark" });
@@ -267,4 +299,75 @@ test("deep link, edits, search, archive, light theme, exports", async ({
   await expect(p.locator(".printing")).toBeVisible();
   await expect(p.locator(".screen")).toBeHidden();
   expect((await p.pdf({ format: "A4" })).length).toBeGreaterThan(3000);
+});
+
+test("small warnings preserve input and close only the top dialog", async ({
+  browser,
+}) => {
+  const p = await browser.newPage({ viewport: { width: 320, height: 700 } });
+  await login(p, "lead");
+  await p.goto("/#task-task2");
+  const card = p.locator("#task-task2");
+  await button(p, "Добавить ссылку").click();
+  await button(p, "Сохранить").click();
+  await respond(p, "Проверьте данные", "Понятно");
+  const title = p.locator("[name=title]");
+  await expect(title).toBeFocused();
+  await title.fill("Учебный материал");
+  const url = p.locator("[name=url]");
+  await url.fill("invalid");
+  await button(p, "Сохранить").click();
+  await respond(p, "Проверьте данные", "Понятно");
+  await expect(url).toBeFocused();
+  await p.keyboard.press("Escape");
+  const warning = p.getByRole("alertdialog");
+  await expect(warning).toHaveAccessibleName("Закрыть без сохранения?");
+  await p.screenshot({ path: "test-results/discard.png" });
+  await p.keyboard.press("Escape");
+  await expect(warning).toHaveCount(0);
+  await expect(title).toHaveValue("Учебный материал");
+  await expect(url).toHaveValue("invalid");
+  await button(p, "Закрыть").click();
+  await respond(p, "Закрыть без сохранения?", "Отмена");
+  await url.fill("https://example.org/");
+  await submit(p);
+  const link = card.getByRole("link", { name: "Учебный материал" });
+  await expect(link).toBeVisible();
+  const remove = card
+    .locator(".item")
+    .filter({ hasText: "Учебный материал" })
+    .getByRole("button", { name: "Удалить ссылку" });
+  await remove.click();
+  await respond(p, "Удалить ссылку?", "Отмена");
+  await expect(link).toBeVisible();
+  await remove.click();
+  await respond(p, "Удалить ссылку?", "Удалить");
+  await expect(link).toHaveCount(0);
+  await button(p, "Изменить даты").click();
+  await p.locator("[name=end]").fill("2025-01-01");
+  await button(p, "Сохранить").click();
+  await respond(p, "Проверьте данные", "Понятно");
+  await expect(p.locator("[name=end]")).toBeFocused();
+  await button(p, "Отмена").click();
+  await respond(p, "Закрыть без сохранения?", "Не сохранять");
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await button(p, "Добавить задачу").click();
+  await button(p, "Отмена").click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await expect(warning).toHaveCount(0);
+  await button(p, "Добавить задачу").click();
+  await p.locator("[name=title]").fill("Черновик");
+  await p.locator(".shade").click({ position: { x: 4, y: 4 } });
+  await expect(warning).toBeVisible();
+  await p.locator(".warning-shade").click({ position: { x: 4, y: 4 } });
+  await expect(warning).toHaveCount(0);
+  await expect(title).toHaveValue("Черновик");
+  await p.reload();
+  await expect(p.getByRole("alertdialog")).toHaveCount(0);
+  await expect(card.locator(".details")).toBeVisible();
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  await button(p, "Скопировать ссылку на задачу").click();
+  await respond(p, "Не удалось скопировать", "Понятно");
 });
