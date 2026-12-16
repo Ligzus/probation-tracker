@@ -64,6 +64,17 @@ export function Brand() {
     />
   );
 }
+function PlanTitle({ employee }: { employee: string }) {
+  return (
+    <h1 className="plan-title">
+      План на испытательный срок{" "}
+      <span>
+        <span aria-hidden="true">— </span>
+        <strong>{employee}</strong>
+      </span>
+    </h1>
+  );
+}
 function BrowserPlan() {
   const [link, setLink] = useState(fragment);
   const [access, setAccess] = useState<{ token: string; role: Role | null }>();
@@ -402,9 +413,7 @@ export function Board({
           <>
             <div className="intro row between">
               <div className="people">
-                <h1>
-                  План на испытательный срок <strong>{users.employee}</strong>
-                </h1>
+                <PlanTitle employee={users.employee} />
                 <p className="position">
                   <span>Должность:</span> {plan.names?.position || "Не указана"}
                 </p>
@@ -610,9 +619,7 @@ export function Board({
         )}
       </main>
       <div className="printing">
-        <h1>
-          План на испытательный срок <strong>{users.employee}</strong>
-        </h1>
+        <PlanTitle employee={users.employee} />
         <p>Должность: {plan.names?.position || "Не указана"}</p>
         <p>Руководитель: {users.manager}</p>
         <p>

@@ -19,9 +19,19 @@
   --panel: #f9faff;
   color-scheme: light;
   color: var(--ink);
-  background: white;
+  background-color: var(--white);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+}
+@media screen {
+  :root {
+    background-image: linear-gradient(
+      to right,
+      var(--white) 32%,
+      color-mix(in srgb, var(--p) 1.3%, white) 70%,
+      color-mix(in srgb, var(--p) 5%, white)
+    );
+  }
 }
 body {
   margin: 0;
@@ -499,12 +509,15 @@ nav button[aria-current] {
   font-weight: 500;
   margin-bottom: 12px;
 }
-.people strong {
+.plan-title > span {
   display: inline-block;
   max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.plan-title strong {
   font-weight: 700;
 }
-.people span {
+.people p span {
   color: var(--muted);
 }
 .people p + p {
@@ -519,7 +532,7 @@ nav button[aria-current] {
   height: 22px;
 }
 .overview {
-  background: var(--panel);
+  background: #f5f6ff;
   border-radius: 24px;
   padding: 24px 28px;
   display: grid;
@@ -736,6 +749,12 @@ footer {
   display: none;
 }
 @media (max-width: 850px) {
+  .people .plan-title > span {
+    display: block;
+  }
+  .people .plan-title [aria-hidden] {
+    display: none;
+  }
   .wrap {
     width: 90%;
   }
@@ -807,9 +826,6 @@ footer {
   }
   .intro .menu {
     margin-top: 0;
-  }
-  .people strong {
-    display: block;
   }
   .people h1 {
     font-size: clamp(17px, 5.35vw, 24px);

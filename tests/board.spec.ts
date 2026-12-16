@@ -69,6 +69,9 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
     await a.evaluate(() => document.fonts.ready);
     await expect(a.locator(".card")).toHaveCount(4);
     await expect(brand).toBeVisible();
+    const separator = a.locator(".people h1 [aria-hidden]");
+    if (width <= 850) await expect(separator).toBeHidden();
+    else await expect(separator).toBeVisible();
     await expect
       .poll(() => brand.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBe(180);
@@ -105,7 +108,7 @@ test("access, two sessions, workflow, edits, offline recovery and responsive lay
   await m.getByLabel("Должность сотрудника").fill("Тестовая должность");
   await submit(m);
   await expect(a.locator(".people h1")).toHaveText(
-    "План на испытательный срок Тестовый сотрудник",
+    "План на испытательный срок — Тестовый сотрудник",
   );
   await expect(a.locator(".people h1 strong")).toHaveText("Тестовый сотрудник");
   await expect(a.locator(".people p")).toHaveText([
